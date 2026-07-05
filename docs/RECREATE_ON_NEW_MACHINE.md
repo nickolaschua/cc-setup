@@ -24,6 +24,10 @@ bash bootstrap/verify.sh && bash tests/run-all.sh
   full-path rtk hook from the settings template.
 - Optional plugins: superpowers, ponytail, context7, exa, playwright — enable via
   `claude` plugin manager; then run the setup-audit workflow to record their costs.
+- Optional Codex second-opinion engine: `npm install -g @openai/codex`, then
+  `claude plugin marketplace add openai/codex-plugin-cc` and
+  `claude plugin install codex@openai-codex`, then `codex login` (interactive).
+  Keep the review gate OFF (see PLUGIN_ROUTING_CONTRACT.md).
 
 ## 4. Validate
 - `bash bootstrap/doctor.sh` in a project dir.

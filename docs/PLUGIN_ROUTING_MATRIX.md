@@ -22,3 +22,4 @@ Quick reference (2026-07-06 state):
 | headroom | running | transparent | all | headroom doctor |
 | RTK | hook (full path) | PreToolUse:Bash | all | rtk.exe hook check "git status" |
 | claude-obsidian repo | dormant | manual experiment | — | — |
+| codex (openai/codex-plugin-cc) | on, gate OFF | /codex:review, /codex:adversarial-review, /codex:rescue | Verify (+ Execute rescue) | `codex login status`; `claude plugin details codex` |

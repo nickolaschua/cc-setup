@@ -18,6 +18,7 @@ setup-maintenance-audit skill when plugins change.
 | RTK (`~/.headroom/bin/rtk.exe`) | hook on PreToolUse:Bash | automatic | negative (saves) | Rewrites shell commands to token-filtered variants. Hook must use the FULL PATH (the bin dir is not on PATH). |
 | tokensave MCP | project-scoped | on-demand | low | Code-graph queries; prefer over grepping large codebases when available. |
 | claude-obsidian (Desktop repo) | not activated | manual | medium | Separate experiment. Daily durable memory uses the real vault via claude-obsidian-project-memory skill instead. |
+| codex (openai/codex-plugin-cc) | enabled (user scope) | manual `/codex:*` | medium (spends OpenAI/ChatGPT quota, not Anthropic) | Second-opinion engine inside GSD's Verify phase: `/codex:review` (read-only diff review) and `/codex:adversarial-review` before ship; `/codex:rescue` when Claude is stuck after two failed fix attempts. Requires local Codex CLI + `codex login`. **Review gate stays OFF** (`stopReviewGate: false` default) — enabling it runs a Codex LLM review on every Stop (900s timeout) and can create a Claude/Codex loop that drains quota; that violates the no-LLM-hooks rule. Its SessionStart/SessionEnd lifecycle hooks are cheap local node scripts (verified 2026-07-06, v1.0.5). |
 
 ## Rules
 
