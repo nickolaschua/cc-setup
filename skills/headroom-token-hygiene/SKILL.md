@@ -11,9 +11,10 @@ Two transparent savings layers already installed (verified 2026-07-06):
   `~/.headroom/start-proxy.vbs`, listening on `127.0.0.1:8787`, routed via
   `ANTHROPIC_BASE_URL`. Also registered as an MCP server (`headroom`) offering
   compress/retrieve/stats tools.
-- **RTK**: `~/.headroom/bin/rtk.exe` (NOT on PATH — always full path). Hooked into
-  PreToolUse:Bash via `"C:\Users\nicko\.headroom\bin\rtk.exe" hook claude` to rewrite
-  shell commands into token-filtered variants.
+- **RTK**: `~/.headroom/bin/rtk.exe` (installed by headroom; ensure the bin dir is on
+  the user PATH). Hooked into PreToolUse:Bash via
+  `"%USERPROFILE%\.headroom\bin\rtk.exe" hook claude` to rewrite shell commands into
+  token-filtered variants.
 
 ## Status checks (exact commands)
 
