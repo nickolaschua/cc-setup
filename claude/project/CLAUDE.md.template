@@ -1,0 +1,34 @@
+# <PROJECT NAME>
+
+<One-paragraph purpose: what this project is and its core value.>
+
+## Repo map
+- `<dir>/` — <what lives here>
+- `<dir>/` — <what lives here>
+
+## Commands (verified — update when they change)
+- Build: `<command>`
+- Test (all): `<command>`   Test (single): `<command>`
+- Lint: `<command>`   Typecheck: `<command>`
+- Run locally: `<command>`
+
+## GSD
+- Artifacts: `.planning/` (STATE.md is session memory — read it first).
+- Workflow: full GSD for features/refactors; gsd-lite for small fixes.
+- Commits: `{type}({phase}-{plan}): {task}` during plan execution.
+
+## Architecture invariants
+- <invariant that must not be violated, e.g. "UI never imports from db/ directly">
+- <error-handling / data-flow rules>
+
+## Validation gates (definition of done for this repo)
+- <e.g. "npm test && npm run lint pass">
+- <e.g. "manual: exercise the changed page once">
+
+## What NOT to do here
+- <e.g. "never edit generated/ files — regenerate instead">
+- <e.g. "no new dependencies without a decision record">
+
+## Ralph constraints for this repo
+- Allowed: <e.g. src/, tests/>. Forbidden: <e.g. migrations/, .github/>.
+- Verification command for Ralph tasks: `<command>`

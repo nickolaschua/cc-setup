@@ -1,0 +1,28 @@
+# Secrets & credentials — never committed
+*.env
+.env*
+**/credentials*.json
+**/.credentials.json
+**/*token*.txt
+**/*secret*
+
+# Local/private machine config
+local/
+*.local.json
+gsd-kit.env
+
+# Logs & generated artifacts
+logs/
+*.log
+.graphify-queue
+.graphify-approved
+graphify-out/
+
+# OS noise
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# Editors
+.vscode/
+.idea/

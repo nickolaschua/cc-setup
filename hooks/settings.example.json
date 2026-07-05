@@ -1,0 +1,36 @@
+{
+  "_comment": "Example hook registrations. Merge chosen entries into ~/.claude/settings.json (backup first). Replace <KIT> with the absolute repo path.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "bash \"<KIT>/hooks/scripts/dangerous-command-guard.sh\"", "timeout": 5 },
+          { "type": "command", "command": "bash \"<KIT>/hooks/scripts/graphify-budget-guard.sh\"", "timeout": 5 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "bash \"<KIT>/hooks/scripts/changed-file-queue.sh\"", "timeout": 5 }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "bash \"<KIT>/hooks/scripts/gsd-prompt-router.sh\"", "timeout": 5 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "bash \"<KIT>/hooks/scripts/session-log.sh\"", "timeout": 5, "async": true }
+        ]
+      }
+    ]
+  }
+}

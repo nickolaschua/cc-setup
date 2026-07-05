@@ -1,0 +1,42 @@
+# Operating System — GSD-first (managed by claude-gsd-agentic-productivity-kit)
+
+## Workflow default
+- GSD is the default for ALL code work unless I explicitly say otherwise.
+- Non-code questions: answer normally. Trivial fixes: fix directly, still verify.
+- Small code change → gsd-lite skill. Substantial work → full GSD (`/gsd:*` commands,
+  `.planning/` artifacts are the source of truth).
+- Route on ambiguity via the gsd-universal-operating-contract skill.
+- A step is DONE only with verification evidence (exact command + output). No "should work".
+- If reality contradicts the plan: stop, diagnose, update the plan, record it in STATE.md.
+- Project instructions override these defaults; path rules override project instructions.
+
+## Model roles
+- Opus = planner / reviewer / supervisor / debugger (opus-supervisor agent, `opusplan`).
+- Sonnet = implementer / tester / refactorer (sonnet-implementer agent, day-to-day).
+- Haiku = mechanical search/summarize subagents only — never judgment calls.
+- Ralph (AFK runs) = ralph agent under RALPH_AFK_CONTRACT: code-with-local-commits,
+  no push/deploy/destructive git, mandatory evidence handoff.
+
+## Safety gates
+- No destructive git (reset --hard, clean, force push), pushes, deploys, or migrations
+  without explicit approval.
+- Back up config files to ~/.claude/backups/<stamp>/ before modifying them.
+- Never print or commit secrets; redact tokens in logs and reports.
+
+## Token budgets
+- Graphify: manual `/graphify` only, milestone-gated. NEVER from hooks/commits/prompts.
+- Obsidian: curated template-gated writes under the vault's Claude/ folder only
+  (claude-obsidian-project-memory skill). Never bulk-ingest the vault.
+- Hooks must be cheap, deterministic, LLM-free.
+- Delegate heavy reading to fresh-context subagents; keep conclusions, not dumps.
+
+## Memory routing
+- Active execution state → .planning/ (GSD).
+- Repo instructions → project CLAUDE.md; path-specific → .claude/rules/*.md.
+- Machine-facing lessons → Claude's project memory dir.
+- Durable human-facing knowledge (decisions, milestones, Ralph handoffs) → Obsidian
+  Claude/ folder, post-verification only.
+
+## Reporting
+- Lead with the outcome. Then evidence, assumptions, next actions.
+- Audit progress claims against actual tool results before reporting. No fake progress.
