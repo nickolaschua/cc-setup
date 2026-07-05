@@ -7,9 +7,9 @@ STATUS=0
 echo "== verify =="
 
 # Skills installed + frontmatter sane
-for s in gsd-universal-operating-contract gsd-lite ralph-afk-gsd-loop plugin-budget-router \
-         claude-obsidian-project-memory graphify-budgeted-knowledge-graph headroom-token-hygiene \
-         setup-maintenance-audit good-shippable-code opus-sonnet-handoff; do
+for s in gsd-universal-operating-contract gsd-lite gsd-codex-executor ralph-afk-gsd-loop \
+         plugin-budget-router claude-obsidian-project-memory graphify-budgeted-knowledge-graph \
+         headroom-token-hygiene setup-maintenance-audit good-shippable-code opus-sonnet-handoff; do
   f="$CLAUDE_DIR/skills/$s/SKILL.md"
   if [ -f "$f" ] && head -1 "$f" | grep -q '^---$' && grep -q '^description:' "$f"; then
     ok "skill: $s"

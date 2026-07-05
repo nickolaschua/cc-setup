@@ -7,7 +7,7 @@ set -u
 . "$(dirname "$0")/lib/common.sh"
 DRY=1; [ "${1:-}" = "--apply" ] && DRY=0
 
-KIT_SKILLS="gsd-universal-operating-contract gsd-lite ralph-afk-gsd-loop plugin-budget-router claude-obsidian-project-memory graphify-budgeted-knowledge-graph headroom-token-hygiene setup-maintenance-audit good-shippable-code opus-sonnet-handoff"
+KIT_SKILLS="gsd-universal-operating-contract gsd-lite gsd-codex-executor ralph-afk-gsd-loop plugin-budget-router claude-obsidian-project-memory graphify-budgeted-knowledge-graph headroom-token-hygiene setup-maintenance-audit good-shippable-code opus-sonnet-handoff"
 KIT_AGENTS="ralph opus-supervisor sonnet-implementer verifier setup-auditor obsidian-memory-curator"
 
 for s in $KIT_SKILLS; do
