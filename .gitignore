@@ -3,8 +3,9 @@
 .env*
 **/credentials*.json
 **/.credentials.json
-**/*token*.txt
-**/*secret*
+*.secret
+*.pem
+*.key
 
 # Local/private machine config
 local/
