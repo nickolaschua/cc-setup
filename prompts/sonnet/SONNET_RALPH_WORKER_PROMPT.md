@@ -25,3 +25,7 @@ Budget: iteration [N] of [MAX].
    `.planning/ralph-handoff-<date>.md` per the contract's 10-point format, write the
    Obsidian `Claude/Projects/<project>/Ralph Runs/` note from the template, and output
    the completion line: `RALPH RUN COMPLETE: <outcome summary>`.
+7. End your output with EXACTLY ONE final line (the launcher parses it):
+   `RALPH_STATUS: CONTINUE` (incomplete tasks remain) · `RALPH_STATUS: COMPLETE`
+   (all done, handoff written) · `RALPH_STATUS: BLOCKED` (all remaining tasks
+   blocked, handoff written).

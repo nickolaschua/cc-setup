@@ -48,6 +48,18 @@ If any preflight item fails → stop and write a blocker report instead of start
 - After compaction: re-read `.planning/STATE.md`, project CLAUDE.md, and the active plan
   before continuing.
 
+## Headless status sentinel & usage-limit resume
+
+- Every headless iteration ends its output with exactly one final line:
+  `RALPH_STATUS: CONTINUE` (tasks remain) / `RALPH_STATUS: COMPLETE` (done,
+  handoff written) / `RALPH_STATUS: BLOCKED` (all remaining blocked, handoff
+  written). The launcher (`scripts/ralph-afk.ps1`) loops, stops, or reports
+  based on this line.
+- A usage-limit hit is NOT a failure: the launcher waits for the reset and
+  relaunches a fresh iteration. STATE.md is the only memory — an interrupted
+  (uncommitted) task is simply redone. Interruptions do not consume iteration
+  budget; the budget spans the whole run including resumes.
+
 ## Handoff format (required, written to `.planning/ralph-handoff-<date>.md`)
 
 1. Outcome (one sentence). 2. Files changed. 3. Commands run + outputs (trimmed, exact).

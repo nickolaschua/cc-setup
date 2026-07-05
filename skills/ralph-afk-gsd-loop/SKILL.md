@@ -21,12 +21,32 @@ Contract: `prompts/shared/RALPH_AFK_CONTRACT.md`. Default permission:
 
 ## Run mechanics (pick one)
 
+- **Limit-aware launcher (DEFAULT for AFK/overnight)**: launch
+  `~/.claude/scripts/ralph-afk.ps1` as a detached process. It runs bounded
+  `claude -p` iterations, detects usage-limit hits, sleeps until the reset,
+  and relaunches fresh from STATE.md — the run survives this session's limit,
+  the session closing, everything except machine sleep/shutdown. When the user
+  asks for an AFK/overnight/autonomous run, use this unless they explicitly
+  request same-session or workflow. After preflight passes, launch and report:
+
+  ```powershell
+  Start-Process powershell -WindowStyle Hidden -ArgumentList @(
+    '-NoProfile','-ExecutionPolicy','Bypass',
+    '-File',"$HOME\.claude\scripts\ralph-afk.ps1",
+    '-ProjectDir','<repo>','-MaxIterations','10')
+  ```
+
+  Then tell the user: log at `<repo>\.planning\ralph-afk.log`
+  (`Get-Content -Tail 20 -Wait` to watch), and this session may be closed.
+  The launcher re-runs its own preflight and refuses to start if
+  STATE.md/plan is missing, the tree is dirty, or the dangerous-command-guard
+  hook isn't registered (it uses `--dangerously-skip-permissions` — trusted
+  repos only).
 - **Same-session loop**: iterate the SONNET_RALPH_WORKER_PROMPT protocol until plan
   complete / blocked / budget out. Completion = verification evidence, never a phrase.
+  Only for runs the user is actively watching — dies unrecoverably on a limit hit.
 - **Workflow**: `workflows/ralph-afk-gsd.workflow.js` (resumable, budget-tracked) —
   copy to `.claude/workflows/` and invoke per its header comment.
-- **Headless overnight**: `claude -p "<worker prompt>" --max-turns N` in a bounded shell
-  loop; safest with plan-only or code-with-tests on first use.
 
 ## Per-iteration invariants
 

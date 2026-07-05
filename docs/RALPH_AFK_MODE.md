@@ -29,6 +29,24 @@ require explicit per-run approval.
 > Forbidden: push, deploy, destructive git, graphify builds.
 ```
 
+**Limit-aware launcher (default for real AFK runs)** — survives usage-limit hits:
+```
+> Ralph, run .planning/phases/<...>-PLAN.md overnight
+```
+The ralph-afk-gsd-loop skill launches `~/.claude/scripts/ralph-afk.ps1` detached.
+What happens on a limit hit: the failing iteration's uncommitted work is lost but
+STATE.md still marks the task incomplete; the launcher parses the reset time from
+the error ("resets at 7pm" / `resetsAt` epoch), sleeps until reset + 2 min, and
+relaunches a fresh iteration that redoes the task from STATE.md. Unparseable
+reset time → probes every 15 min. Budget spans resumes; wall-clock cap 12 h.
+Log: `<repo>\.planning\ralph-afk.log`. Exit codes: 0 done · 1 failures ·
+2 preflight · 3 wall-clock · 4 blocked.
+
+Caveats: (1) machine must not sleep — the launcher warns if the AC power plan
+would sleep it (`powercfg /change standby-timeout-ac 0` for overnight runs);
+(2) it runs `--dangerously-skip-permissions` and therefore refuses to start
+unless the dangerous-command-guard hook is registered — trusted repos only.
+
 **Workflow variant (resumable, audited)**:
 ```
 > Run workflows/ralph-afk-gsd.workflow.js with

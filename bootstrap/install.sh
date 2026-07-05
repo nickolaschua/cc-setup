@@ -23,6 +23,12 @@ for a in "$KIT_DIR"/agents/*.md; do
   backup_then_copy "$a" "$CLAUDE_DIR/agents/$(basename "$a")" "$DRY"
 done
 
+# 2b) Scripts (safe: additive) — e.g. ralph-afk.ps1 limit-aware launcher
+for sc in "$KIT_DIR"/scripts/*; do
+  [ -e "$sc" ] || continue
+  backup_then_copy "$sc" "$CLAUDE_DIR/scripts/$(basename "$sc")" "$DRY"
+done
+
 # 3) Global CLAUDE.md — ASK (it replaces user instructions)
 if [ "$DRY" = "1" ]; then
   info "[dry-run] would OFFER to replace $CLAUDE_DIR/CLAUDE.md with claude/global/CLAUDE.md.template"
