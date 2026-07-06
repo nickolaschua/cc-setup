@@ -3,8 +3,10 @@
 ## 1.1.0 — 2026-07-06
 
 - INSTRUCTIONS.md: agent-facing autonomous setup runbook with phase gates.
-- Codex integration (opt-in): plugin routing contract, `gsd-codex-executor` skill
-  (Claude plans/verifies/commits; Codex writes diffs only when explicitly invoked).
+- Codex integration: plugin routing contract, `gsd-codex-executor` skill
+  (Claude plans/verifies/commits; Codex writes diffs). `CODEX_EXECUTOR: ON/OFF`
+  toggle in global CLAUDE.md controls whether it's the default executor
+  (template ships OFF).
 - `scripts/ralph-afk.ps1`: limit-aware AFK launcher — auto-resumes when the usage
   limit resets.
 - Context budget hygiene doctrine: heavy MCP servers project-scope only;

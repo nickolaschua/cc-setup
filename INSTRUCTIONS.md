@@ -81,8 +81,10 @@ claude plugin install codex@openai-codex
 ```
 **HUMAN:** `codex login` (interactive browser auth).
 Verify: `codex login status` → "Logged in". Keep the plugin's stop-review gate
-OFF (contract rule — see `prompts/shared/` routing contract). Codex only runs
-when explicitly invoked via `/codex:rescue` or the `gsd-codex-executor` skill.
+OFF (contract rule — see `prompts/shared/` routing contract). Routing is controlled
+by the `CODEX_EXECUTOR: ON/OFF` line in global CLAUDE.md (template ships OFF):
+OFF = Codex only on explicit `/codex:rescue`; ON = GSD execution steps delegate to
+Codex by default. Only set ON after `codex login` succeeds and the user asks for it.
 
 ## Phase 5 — context budget hygiene (required for Sonnet usability)
 
