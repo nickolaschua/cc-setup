@@ -1,6 +1,6 @@
 ---
 name: gsd-codex-executor
-description: Use when the user wants Codex to do the code execution while Claude runs GSD - phrases like use codex to execute, delegate coding to codex, codex implements, run this plan through codex. Claude keeps planning, verification, commits, and STATE.md; Codex generates the diffs via /codex:rescue. Not for planning, review-only requests, or repos without a plan/clear task spec.
+description: Use when the user wants Codex to do the code execution while Claude runs GSD - phrases like use codex to execute, delegate coding to codex, codex implements, run this plan through codex - or by default whenever CLAUDE.md says CODEX_EXECUTOR ON. Claude keeps planning, verification, commits, and STATE.md; Codex generates the diffs via /codex:rescue. Not for planning, review-only requests, or repos without a plan/clear task spec.
 ---
 
 # GSD with Codex as Executor

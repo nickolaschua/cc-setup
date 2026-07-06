@@ -17,6 +17,16 @@
 - Ralph (AFK runs) = ralph agent under RALPH_AFK_CONTRACT: code-with-local-commits,
   no push/deploy/destructive git, mandatory evidence handoff.
 
+## Codex executor
+- CODEX_EXECUTOR: OFF
+- ON → GSD execution steps are delegated to Codex by default via the gsd-codex-executor
+  skill: Claude plans, verifies, and commits; Codex writes the diffs (`/codex:rescue`).
+  If Codex is unavailable (`codex login status` fails), fall back to Claude implementing
+  and say so. Tiny one-line fixes stay with Claude (faster than a handoff).
+- OFF → Claude implements directly; Codex only on explicit request.
+- To flip: tell Claude "codex executor on/off" — Claude edits the CODEX_EXECUTOR line
+  above (backup first, per safety gates). Applies from the next task.
+
 ## Safety gates
 - No destructive git (reset --hard, clean, force push), pushes, deploys, or migrations
   without explicit approval.
