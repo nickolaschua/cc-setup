@@ -1,5 +1,8 @@
 # Recreate on a New Machine
 
+> Agent-driven setup: point the agent at `/INSTRUCTIONS.md` (same process, with
+> verification gates per phase). This page is the human-readable summary.
+
 ## 1. Prerequisites
 - git, bash (Windows: Git Bash via git-for-windows), Node ≥ 20 (for npx + workflows),
   Python 3 (for JSON validation; optional).

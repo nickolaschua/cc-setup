@@ -9,13 +9,18 @@ Ralph AFK agent, and future agents.
   everything from one-line fixes (GSD-lite) to multi-milestone projects.
 - Model roles: Opus plans/reviews/supervises · Sonnet implements · Ralph runs AFK under
   hard budgets · Haiku does mechanical lookups only.
-- 10 skills, 6 agents, 2 workflows, 5 staged hooks — all lazy/cheap by design.
+- 11 skills, 6 agents, 2 workflows, 5 staged hooks — all lazy/cheap by design.
 - Doctrine contracts (`prompts/shared/`) that keep plugins (graphify, Obsidian,
-  headroom, ponytail, superpowers) serving GSD instead of competing with it.
+  headroom, ponytail, superpowers, codex) serving GSD instead of competing with it.
+- Opt-in Codex executor path (`gsd-codex-executor`): Claude plans/verifies/commits,
+  Codex writes diffs — only when explicitly invoked, never automatic.
 - Bootstrap scripts to recreate the whole setup on a new machine, safely (dry-run
   default, backups always, no silent overwrites).
 
 ## Install
+
+Agent-driven setup on a fresh machine: point your agent at **`INSTRUCTIONS.md`**
+(phased runbook with verification gates). Manual install:
 
 ```bash
 bash bootstrap/check.sh              # read-only environment check
@@ -40,6 +45,7 @@ superpowers/ponytail plugins.
 | `claude/` | CLAUDE.md + settings templates (global, project, rules, memory) |
 | `obsidian/` | Curated-vault templates (decisions, milestones, Ralph handoffs, lessons) |
 | `bootstrap/`, `tests/` | Recreate + verify scripts |
+| `scripts/` | `ralph-afk.ps1` — limit-aware AFK launcher (auto-resumes when usage limit resets) |
 | `docs/` | Architecture, quickstart, recreate guide, design decisions, policies, Ralph manual, troubleshooting |
 
 Start reading at `docs/QUICKSTART.md`, then `docs/ARCHITECTURE.md`,
