@@ -13,7 +13,15 @@ commits, never edits `.planning/`, never decides scope.
 
 1. Codex plugin available and authenticated (`codex login status` → logged in; else
    stop and tell the user to run `! codex login` then `/codex:setup`).
-2. A PLAN.md task (full GSD) or a GSD-lite spec with acceptance criteria and a
+2. **Windows write-sandbox patch applied (REQUIRED — writes fail silently without it).**
+   The companion asks Codex for a `workspace-write` sandbox; on Windows there is no OS
+   sandbox to enforce, so Codex degrades it to READ-ONLY and refuses every file edit —
+   the handoff reports success but writes nothing. Fix once (and after every codex
+   plugin update): `! bash ~/.claude/scripts/codex-write-fix.sh` (flips the write-task
+   sandbox to `danger-full-access`). Verify with `~/.claude/scripts/codex-write-fix.sh
+   --check` or `bootstrap/doctor.sh`. If the check fails, do NOT delegate writes — Codex
+   will no-op. (macOS/Linux: patch is harmless; the real sandbox works there either way.)
+3. A PLAN.md task (full GSD) or a GSD-lite spec with acceptance criteria and a
    verification command. No spec → plan first; Codex amplifies whatever you hand it,
    including vagueness.
 

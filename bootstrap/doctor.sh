@@ -36,6 +36,17 @@ r=0
 [ -d ".planning" ] || { info "Ralph needs a GSD plan in this repo"; r=1; }
 [ "$r" = "0" ] && ok "Ralph ready (agent + plan present)"
 
+# Codex executor: on Windows the write handoff silently fails unless patched
+if [ -d "$CLAUDE_DIR/plugins/cache/openai-codex" ]; then
+  if [ -f "$CLAUDE_DIR/scripts/codex-write-fix.sh" ]; then
+    bash "$CLAUDE_DIR/scripts/codex-write-fix.sh" --check >/dev/null 2>&1 \
+      && ok "codex executor: companion write-sandbox patched" \
+      || fail "codex executor: companion UNPATCHED — Codex writes silently fail. Run ~/.claude/scripts/codex-write-fix.sh"
+  else
+    warn "codex plugin present but codex-write-fix.sh not installed (run install.sh --apply)"
+  fi
+fi
+
 # Graphify budget
 grep -qi graphify "$CLAUDE_DIR/settings.json" 2>/dev/null \
   && fail "graphify wired into hooks — remove it (budget contract)" \
