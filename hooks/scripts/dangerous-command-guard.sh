@@ -3,7 +3,7 @@
 # MODE=warn prints a warning (exit 0). MODE=block denies the call (exit 2).
 # Reads Claude Code hook JSON from stdin; inspects .tool_input.command.
 MODE="warn"
-LOG="$HOME/.claude/logs/gsd-kit-hooks.log"
+LOG="$HOME/.claude/logs/agentic-kit.log"
 mkdir -p "$(dirname "$LOG")"
 
 input=$(cat)

@@ -1,29 +1,73 @@
 #!/usr/bin/env bash
-# Hook scripts: syntax + behavior smoke tests (warn/block/queue logic).
+# test-hooks.sh: syntax + behaviour tests for every hook. No jq needed.
 set -u
 KIT="$(cd "$(dirname "$0")/.." && pwd)"
 H="$KIT/hooks/scripts"
 STATUS=0
+pass() { echo "ok   - $1"; }
+bad()  { echo "FAIL - $1"; STATUS=1; }
 
-for s in "$H"/*.sh; do
-  bash -n "$s" && echo "syntax ok: $(basename "$s")" || { echo "SYNTAX FAIL: $s"; STATUS=1; }
+for s in "$H"/*.sh; do bash -n "$s" && pass "syntax: $(basename "$s")" || bad "syntax: $s"; done
+
+export HOME="$(mktemp -d)"
+export AGENTIC_KIT_SCRIPTS="$KIT/scripts"
+
+# --- dangerous-command-guard (warn mode) ---
+out=$(printf '{"tool_input":{"command":"git reset --hard HEAD~3"}}' | bash "$H/dangerous-command-guard.sh"); rc=$?
+[ $rc -eq 0 ] && echo "$out" | grep -q WARNING && pass "guard warns on destructive git" || bad "guard warn"
+out=$(printf '{"tool_input":{"command":"git status"}}' | bash "$H/dangerous-command-guard.sh"); rc=$?
+[ $rc -eq 0 ] && [ -z "$out" ] && pass "guard silent on benign command" || bad "guard false positive"
+
+# --- build-gate ---
+R="$(mktemp -d)"
+git -C "$R" init -q -b main; git -C "$R" config core.autocrlf false
+git -C "$R" config user.email t@t; git -C "$R" config user.name alice
+echo x > "$R/a"; git -C "$R" add -A; git -C "$R" commit -qm init; SHA="$(git -C "$R" rev-parse --short HEAD)"
+mkdir -p "$R/.scratch"; cp -r "$KIT/tests/fixtures/due-dates" "$R/.scratch/due-dates"
+sed -i.bak "s/CONTRACT_SHA/$SHA/" "$R/.scratch/due-dates/spec.md"; rm -f "$R/.scratch/due-dates/spec.md.bak"
+for nn in 01 02; do
+  t="$(ls "$R/.scratch/due-dates/issues/$nn"-*.md)"
+  printf 'verdict: pass\nticket-sha256: %s\n' "$(bash "$KIT/scripts/ready-check.sh" --hash "$t")" > "$R/.scratch/due-dates/cold-read/$nn.md"
 done
+export CLAUDE_PROJECT_DIR="$R"
+gate() { printf '%s' "$1" | bash "$H/build-gate.sh" 2>"$HOME/err"; }
 
-if command -v jq >/dev/null 2>&1; then
-  # dangerous-command-guard: warn mode must exit 0 and print a warning
-  out=$(printf '{"tool_input":{"command":"git reset --hard HEAD~3"}}' | bash "$H/dangerous-command-guard.sh"); rc=$?
-  [ $rc -eq 0 ] && printf '%s' "$out" | grep -q WARNING && echo "guard warns on destructive git" || { echo "FAIL: guard warn behavior"; STATUS=1; }
-  # benign command: silent pass
-  out=$(printf '{"tool_input":{"command":"git status"}}' | bash "$H/dangerous-command-guard.sh"); rc=$?
-  [ $rc -eq 0 ] && [ -z "$out" ] && echo "guard silent on benign command" || { echo "FAIL: guard false positive"; STATUS=1; }
-  # graphify guard blocks builds (exit 2) without approval marker
-  TMP="$(mktemp -d)"; ( cd "$TMP" && printf '{"tool_input":{"command":"graphify build ."}}' | bash "$H/graphify-budget-guard.sh" >/dev/null 2>&1 ); rc=$?
-  [ $rc -eq 2 ] && echo "graphify guard blocks unapproved build" || { echo "FAIL: graphify guard rc=$rc"; STATUS=1; }
-  # with marker: allows and consumes
-  ( cd "$TMP" && touch .graphify-approved && printf '{"tool_input":{"command":"graphify build ."}}' | bash "$H/graphify-budget-guard.sh" >/dev/null 2>&1 ); rc=$?
-  [ $rc -eq 0 ] && [ ! -f "$TMP/.graphify-approved" ] && echo "graphify guard honors + consumes approval" || { echo "FAIL: graphify approval flow"; STATUS=1; }
-  rm -rf "$TMP"
-else
-  echo "jq absent — skipped behavior tests (syntax-only)"
-fi
+gate '{"tool_name":"Agent","tool_input":{"subagent_type":"Explore","prompt":"find the auth code"}}'
+[ $? -eq 0 ] && pass "research agents are not gated" || bad "research agent was gated"
+gate '{"tool_name":"Bash","tool_input":{"command":"ls"}}'
+[ $? -eq 0 ] && pass "other tools are not gated" || bad "other tool gated"
+gate '{"tool_name":"Workflow","tool_input":{"script":"build everything"}}'
+[ $? -eq 2 ] && grep -q "doesn't name a READY spec" "$HOME/err" && pass "workflow with no spec is blocked, with a fix" || bad "workflow without spec"
+gate '{"tool_name":"Workflow","tool_input":{"script":"...","args":{"slug":"due-dates"}}}'
+[ $? -eq 0 ] && pass "workflow naming a READY spec (args.slug) passes" || { bad "ready workflow"; cat "$HOME/err"; }
+gate '{"tool_name":"Agent","tool_input":{"subagent_type":"general-purpose","isolation":"worktree","prompt":"implement .scratch/due-dates/issues/01"}}'
+[ $? -eq 0 ] && pass "worktree implementer on a READY spec passes" || { bad "ready implementer"; cat "$HOME/err"; }
+sed -i.bak 's/returns 400/returns 422/' "$R/.scratch/due-dates/issues/01-set-due-date.md"
+gate '{"tool_name":"Agent","tool_input":{"subagent_type":"ralph","prompt":"run .scratch/due-dates"}}'
+[ $? -eq 2 ] && grep -q "NOT READY" "$HOME/err" && grep -q "stale" "$HOME/err" && pass "ralph on a stale spec is blocked, naming the failure" || { bad "stale spec"; cat "$HOME/err"; }
+gate '{"tool_name":"Agent","tool_input":{"subagent_type":"ralph","prompt":"GATE_OVERRIDE: x"}}'
+[ $? -eq 2 ] && grep -q "real reason" "$HOME/err" && pass "a too-short override reason is refused" || bad "short override"
+gate '{"tool_name":"Agent","tool_input":{"subagent_type":"ralph","prompt":"GATE_OVERRIDE: demo in 20 minutes, throwaway spike"}}'
+[ $? -eq 0 ] && grep -q "OVERRIDE by alice" "$R/.scratch/overrides.log" && grep -q "OVERRIDE" "$HOME/.claude/logs/agentic-kit.log" \
+  && pass "solo override allowed and logged to repo + user log" || bad "solo override"
+printf 'MODE: team\nLEAD: bob\n' > "$R/CLAUDE.md"
+gate '{"tool_name":"Workflow","tool_input":{"script":"GATE_OVERRIDE: demo in 20 minutes, throwaway spike"}}'
+[ $? -eq 2 ] && grep -q "only the lead (bob)" "$HOME/err" && pass "team mode: non-lead override refused" || bad "team non-lead override"
+git -C "$R" config user.name Bob
+gate '{"tool_name":"Workflow","tool_input":{"script":"GATE_OVERRIDE: demo in 20 minutes, throwaway spike"}}'
+[ $? -eq 0 ] && pass "team mode: lead override allowed (name match ignores case)" || bad "team lead override"
+rm -rf "$R"
+
+# --- spend-warn ---
+R="$(mktemp -d)"; git -C "$R" init -q; export CLAUDE_PROJECT_DIR="$R"
+ev='{"session_id":"s1","tool_name":"Agent","tool_input":{"subagent_type":"general-purpose"}}'
+for i in 1 2 3 4; do out=$(printf '%s' "$ev" | bash "$H/spend-warn.sh"); done
+[ -z "$out" ] && pass "4 spawns: no warning" || bad "warned too early: $out"
+out=$(printf '%s' "$ev" | bash "$H/spend-warn.sh"); rc=$?
+[ $rc -eq 0 ] && echo "$out" | grep -q '"systemMessage"' && echo "$out" | grep -q "5 agents" && pass "5th spawn warns, never blocks" || bad "spawn warn: $out"
+out=$(printf '{"session_id":"s2","tool_name":"Agent","tool_input":{"subagent_type":"Explore","model":"opus"}}' | bash "$H/spend-warn.sh")
+echo "$out" | grep -q "lookup agent" && pass "warns on top-tier model for lookups" || bad "lookup model warn"
+out=$(printf '{"session_id":"s3","tool_name":"Agent","tool_input":{"subagent_type":"Explore","model":"haiku"}}' | bash "$H/spend-warn.sh")
+[ -z "$out" ] && pass "cheap lookup agent: silent" || bad "false warning: $out"
+rm -rf "$R" "$HOME"
 exit $STATUS
