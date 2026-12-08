@@ -139,6 +139,18 @@ Tag `main` as `v1-gsd`; work on branch `v2`; back up live `~/.claude/`.
 **Done when:** artifacts in `.scratch/<slug>/`; graph rebuilds on commit with no LLM
 calls (`cost.json` unchanged).
 
+**Progress (2026-12-08):**
+- ✅ Matt's skills: marketplace `mattpocock` pinned to `https://github.com/mattpocock/skills.git#v1.3.2`.
+  Plugin `mattpocock-skills@mattpocock` 1.3.2 has 27 skills and costs about 1.65k always-on tokens.
+- ✅ graphify: `pip install --user graphifyy==0.9.128` (newest on PyPI; GitHub also has a
+  v1.0.0 tag that isn't published yet). The CLI is at
+  `%APPDATA%\Python\Python314\Scripts\graphify.exe`, which is **not on PATH** yet.
+- ✅ Smoke test: a code-only `graphify update .` on cc-setup took 11 s and used 0 tokens.
+  Result: 375 nodes, 99% EXTRACTED edges, built from commit `bb8857f8`.
+- ✅ Templates written: `templates/spec.md`, `context.md`, `ticket.md`, built on Matt's formats.
+- ⏸ Deferred by Nick (2026-12-08). Real-repo run, which has to happen before Phase 7: `/setup-matt-pocock-skills`, `graphify hook install`,
+  `graphify claude install`, then grill → spec → tickets on one feature.
+
 ### 2 — Readiness gate
 - `skills/readiness-gate`: walks the steps for the spec's level, calling Matt's
   skills for grill/spec/tickets; adds contracts (team), `context.md`, cold read.
