@@ -33,8 +33,11 @@ Assert ($null -eq (Get-RalphStatus 'no sentinel here')) 'missing sentinel return
 
 # --- integration: stub claude hits the limit once (epoch +2s), then completes ---
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("ralph-afk-test-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
-New-Item -ItemType Directory -Path (Join-Path $tmp '.planning'), (Join-Path $tmp '.git') -Force | Out-Null
-Set-Content (Join-Path $tmp '.planning\STATE.md') '# STATE' -Encoding utf8
+New-Item -ItemType Directory -Path (Join-Path $tmp '.scratch\demo'), (Join-Path $tmp '.git') -Force | Out-Null
+$readyOk = Join-Path $tmp 'ready-ok.sh'
+Set-Content $readyOk "echo READY; exit 0" -Encoding ascii
+$readyNo = Join-Path $tmp 'ready-no.sh'
+Set-Content $readyNo "echo 'FAIL  cold read 01 is stale'; exit 1" -Encoding ascii
 $resetEpoch = [DateTimeOffset]::Now.ToUnixTimeSeconds() + 2
 $stub = Join-Path $tmp 'claude-stub.ps1'
 @"
@@ -48,19 +51,25 @@ Write-Output 'RALPH_STATUS: COMPLETE'
 exit 0
 "@ | Set-Content $stub -Encoding utf8
 
-& $scriptPath -ProjectDir $tmp -ClaudeCmd $stub -SkipGuardCheck -GraceSeconds 1 -MaxIterations 3 -MaxTurns 5 | Out-Null
+& $scriptPath -ProjectDir $tmp -Slug demo -ReadyCheck $readyOk -ClaudeCmd $stub -SkipGuardCheck -GraceSeconds 1 -MaxIterations 3 -MaxTurns 5 | Out-Null
 $exit = $LASTEXITCODE
-$log = Get-Content (Join-Path $tmp '.planning\ralph-afk.log') -Raw
+$log = Get-Content (Join-Path $tmp '.scratch\demo\ralph.log') -Raw
 Assert ($exit -eq 0) 'integration: exits 0 on COMPLETE'
 Assert ($log -match 'LIMIT HIT') 'integration: limit detected'
 Assert ($log -match 'relaunching iteration 1') 'integration: relaunched same iteration after reset'
 Assert ($log -match 'RUN COMPLETE') 'integration: run completed after resume'
 
-# --- integration: preflight refuses without STATE.md ---
+# --- integration: preflight refusals ---
 $tmp2 = Join-Path ([IO.Path]::GetTempPath()) ("ralph-afk-test-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Path $tmp2 -Force | Out-Null
 & $scriptPath -ProjectDir $tmp2 -ClaudeCmd $stub -SkipGuardCheck | Out-Null
-Assert ($LASTEXITCODE -eq 2) 'preflight: refuses without STATE.md (exit 2)'
+Assert ($LASTEXITCODE -eq 2) 'preflight: refuses without -Slug (exit 2)'
+& $scriptPath -ProjectDir $tmp2 -Slug nope -ReadyCheck $readyOk -ClaudeCmd $stub -SkipGuardCheck | Out-Null
+Assert ($LASTEXITCODE -eq 2) 'preflight: refuses a missing spec folder (exit 2)'
+Remove-Item (Join-Path $tmp 'calls.txt') -ErrorAction SilentlyContinue
+& $scriptPath -ProjectDir $tmp -Slug demo -ReadyCheck $readyNo -ClaudeCmd $stub -SkipGuardCheck | Out-Null
+Assert ($LASTEXITCODE -eq 2) 'preflight: refuses a NOT READY spec (exit 2)'
+Assert (-not (Test-Path (Join-Path $tmp 'calls.txt'))) 'preflight: claude never called for a NOT READY spec'
 
 Set-Location $PSScriptRoot   # launcher Set-Locations into the temp dirs; leave before deleting them
 Remove-Item $tmp, $tmp2 -Recurse -Force -ErrorAction SilentlyContinue
