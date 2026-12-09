@@ -1,0 +1,13 @@
+# Team mode: copy to .github/CODEOWNERS and turn on "Require review from Code Owners"
+# in branch protection. Hotspot files (where parallel agents collide) belong to the lead.
+# Replace @lead with the lead's GitHub handle.
+
+# Contracts: shared API shapes, types, DB schema
+/src/contracts/   @lead
+/db/schema*       @lead
+
+# Hotspots: routes, registries, app config, CI
+/src/routes*      @lead
+/.github/         @lead
+/CLAUDE.md        @lead
+/CHARTER.md       @lead

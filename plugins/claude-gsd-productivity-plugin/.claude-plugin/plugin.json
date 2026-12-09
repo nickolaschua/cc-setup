@@ -1,7 +1,0 @@
-{
-  "name": "claude-gsd-productivity",
-  "description": "GSD-first productivity kit: routing skills, Opus/Sonnet/Ralph agents, budget guards",
-  "version": "1.0.0",
-  "author": { "name": "Nickolas Chua" },
-  "license": "MIT"
-}

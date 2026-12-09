@@ -10,13 +10,10 @@
 # Local/private machine config
 local/
 *.local.json
-gsd-kit.env
 
 # Logs & generated artifacts
 logs/
 *.log
-.graphify-queue
-.graphify-approved
 graphify-out/
 
 # OS noise
