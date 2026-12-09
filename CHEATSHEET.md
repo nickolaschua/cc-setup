@@ -1,0 +1,35 @@
+# Cheat sheet
+
+## Once per machine
+```bash
+git clone https://github.com/nickolaschua/cc-setup && cd cc-setup
+bash bootstrap/install.sh            # dry run: shows what it will do
+bash bootstrap/install.sh --apply    # install (backs up everything it touches)
+bash bootstrap/verify.sh             # check it worked
+```
+
+## Once per repo
+```bash
+bash ~/.claude/scripts/kit-init.sh                 # solo
+bash ~/.claude/scripts/kit-init.sh --team "Alice"  # team: Alice is the lead
+```
+
+## Day to day
+
+| You want to… | Do this |
+|---|---|
+| Fix a bug or make a small change | Just ask. The agent does TDD + verify |
+| Build something big | `/readiness-gate`, then follow it until READY |
+| Check if a spec is ready | `bash ~/.claude/scripts/ready-check.sh <slug>` |
+| Claim a ticket (team) | `bash ~/.claude/scripts/claim.sh <slug> <NN>` |
+| Build all the ready tickets | `/implement-spec`, or Ralph: `ralph-afk.sh --slug <slug>` (Windows: `ralph-afk.ps1 -Slug <slug>`) |
+| Check work before merging | "review this" (the `review` skill + `verifier` agent) |
+| Ask about the code | `graphify query "how does X work"` |
+| Skip the gate (rarely) | put `GATE_OVERRIDE: <reason>` in the prompt (team: lead only) |
+
+## Rules worth remembering
+- Big build = gate first. Small fix = test first.
+- The agent decides and logs small ambiguities, and stops for risky ones.
+- About 4 agent threads per person. Merge small PRs often. A human merges.
+
+Full guide: `docs/HOW_WE_WORK.md`.

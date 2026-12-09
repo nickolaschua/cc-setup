@@ -1,52 +1,32 @@
-# Operating System — GSD-first (managed by claude-gsd-agentic-productivity-kit)
+# How we work (cc-setup v2 agentic kit)
+Full guide: ~/.claude/agentic-kit/HOW_WE_WORK.md. Project CLAUDE.md overrides this file.
 
-## Workflow default
-- GSD is the default for ALL code work unless I explicitly say otherwise.
-- Non-code questions: answer normally. Trivial fixes: fix directly, still verify.
-- Small code change → gsd-lite skill. Substantial work → full GSD (`/gsd:*` commands,
-  `.planning/` artifacts are the source of truth).
-- Route on ambiguity via the gsd-universal-operating-contract skill.
-- A step is DONE only with verification evidence (exact command + output). No "should work".
-- If reality contradicts the plan: stop, diagnose, update the plan, record it in STATE.md.
-- Project instructions override these defaults; path rules override project instructions.
+## Size the work first
+- **Small** (bug fix, small feature, one-area refactor): TDD + verify. Write a failing
+  test, make the fix, show the passing output. No spec, no tickets, no planning files.
+- **Big** (more than one agent, or more than one context window): it must pass the
+  **readiness gate** first (`readiness-gate` skill → `ready-check.sh <slug>` → READY).
+  Research and explore subagents are never gated.
+- Override only when the person asks: `GATE_OVERRIDE: <reason>`. It is logged. In team
+  mode, only the lead can override.
 
-## Model roles
-- Opus = planner / reviewer / supervisor / debugger (opus-supervisor agent, `opusplan`).
-- Sonnet = implementer / tester / refactorer (sonnet-implementer agent, day-to-day).
-- Haiku = mechanical search/summarize subagents only — never judgment calls.
-- Ralph (AFK runs) = ralph agent under RALPH_AFK_CONTRACT: code-with-local-commits,
-  no push/deploy/destructive git, mandatory evidence handoff.
+## While building
+- Ambiguity: decide, log it in `.scratch/<slug>/progress.md ## Decisions`, and continue.
+- Stop and ask before any of these: schema or migration changes, data deletion, public API
+  or contract changes, auth or security code, new dependencies, no-touch zones, push or deploy.
+- Never weaken, skip or delete a test to get green.
+- Done means verified: the exact command plus its output. Never "should work".
 
-## Codex executor
-- CODEX_EXECUTOR: OFF
-- ON → GSD execution steps are delegated to Codex by default via the gsd-codex-executor
-  skill: Claude plans, verifies, and commits; Codex writes the diffs (`/codex:rescue`).
-  If Codex is unavailable (`codex login status` fails), fall back to Claude implementing
-  and say so. Tiny one-line fixes stay with Claude (faster than a handoff).
-- OFF → Claude implements directly; Codex only on explicit request.
-- To flip: tell Claude "codex executor on/off" — Claude edits the CODEX_EXECUTOR line
-  above (backup first, per safety gates). Applies from the next task.
+## Agents and spend
+- Lookup, search and reading subagents: Explore, or `model: haiku`/`sonnet`. Implement and review: top model.
+- About 4 parallel threads per person at most. Throughput is capped by review, not by spawns.
+- The writer never grades its own work: use the `verifier` agent / `review` skill.
+- Code questions: try `graphify query "<q>" --budget 2000` before grepping widely.
 
-## Safety gates
-- No destructive git (reset --hard, clean, force push), pushes, deploys, or migrations
-  without explicit approval.
-- Back up config files to ~/.claude/backups/<stamp>/ before modifying them.
-- Never print or commit secrets; redact tokens in logs and reports.
-
-## Token budgets
-- Graphify: manual `/graphify` only, milestone-gated. NEVER from hooks/commits/prompts.
-- Obsidian: curated template-gated writes under the vault's Claude/ folder only
-  (claude-obsidian-project-memory skill). Never bulk-ingest the vault.
-- Hooks must be cheap, deterministic, LLM-free.
-- Delegate heavy reading to fresh-context subagents; keep conclusions, not dumps.
-
-## Memory routing
-- Active execution state → .planning/ (GSD).
-- Repo instructions → project CLAUDE.md; path-specific → .claude/rules/*.md.
-- Machine-facing lessons → Claude's project memory dir.
-- Durable human-facing knowledge (decisions, milestones, Ralph handoffs) → Obsidian
-  Claude/ folder, post-verification only.
+## Safety
+- No destructive git (reset --hard, clean, force push), pushes, deploys or merges
+  without explicit approval. A human merges.
+- Back up config files before changing them. Never print or commit secrets.
 
 ## Reporting
-- Lead with the outcome. Then evidence, assumptions, next actions.
-- Audit progress claims against actual tool results before reporting. No fake progress.
+Lead with the outcome, then the evidence, then what's left. No fake progress.

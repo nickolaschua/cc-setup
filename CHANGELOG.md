@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.0.0 (unreleased, branch v2)
+
+A rewrite. v1 (GSD-first) is tagged `v1-gsd`.
+
+- **Removed:**
+  - GSD and `.planning/`
+  - the Opus/Sonnet/Haiku role system
+  - doctrine prompts and contracts
+  - Obsidian (now future work)
+  - headroom and ponytail policies
+  - the setup auditor
+  - v1's graphify budget guards
+- **Added: the readiness gate**
+  - `readiness-gate` skill and `cold-reader` agent
+  - `scripts/ready-check.sh`, a deterministic check with lite and full levels and
+    cold-read hashes
+- **Added: enforcement**
+  - `build-gate` hook gating Workflow, `ralph` and worktree agents, with a logged
+    override (lead-only in team mode)
+  - `spend-warn` hook (warns only)
+- **Added: team mode**
+  - `MODE`, `LEAD` and `GATE_DEFAULT` in the project CLAUDE.md
+  - contracts-first check
+  - `scripts/claim.sh` (claim by git push)
+  - CHARTER and CODEOWNERS templates
+- **Ralph v2:** works from tickets in `.scratch/<slug>/`, logs decisions, stops on a
+  stop list, and has `ralph-afk.sh` (mac/linux) alongside `ralph-afk.ps1`, plus a
+  `ralph` workflow with an independent audit.
+- **Review:** `review` skill. The verifier reads test changes first, and team mode adds
+  a second reviewer on risky work.
+- **graphify:** code-only, rebuilt by git hooks, set up by `scripts/kit-init.sh`.
+- **Matt Pocock's skills:** v1.3.2 and graphify 0.9.128 are pinned and installed by
+  bootstrap.
+- **Docs:** HOW_WE_WORK, CHEATSHEET, DESIGN_DECISIONS.
+- **Tests:** gate, hooks, claim, Ralph launchers, kit size.
+
 ## 1.1.0 — 2026-07-06
 
 - INSTRUCTIONS.md: agent-facing autonomous setup runbook with phase gates.

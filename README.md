@@ -1,62 +1,53 @@
-# claude-gsd-agentic-productivity-kit
+# cc-setup: agentic engineering kit (v2)
 
-A reproducible operating system for a GSD-first Claude Code workflow — designed by
-Claude Fable 5 as a knowledge-transfer artifact for Claude Opus, Claude Sonnet, the
-Ralph AFK agent, and future agents.
+A small Claude Code kit for building good, maintainable, working software fast. It
+works solo, and in teams at hackathons and on real products.
 
-**What it gives you:**
-- GSD (Get Shit Done) as the universal default for code work, with routing rules for
-  everything from one-line fixes (GSD-lite) to multi-milestone projects.
-- Model roles: Opus plans/reviews/supervises · Sonnet implements · Ralph runs AFK under
-  hard budgets · Haiku does mechanical lookups only.
-- 11 skills, 6 agents, 2 workflows, 5 staged hooks — all lazy/cheap by design.
-- Doctrine contracts (`prompts/shared/`) that keep plugins (graphify, Obsidian,
-  headroom, ponytail, superpowers, codex) serving GSD instead of competing with it.
-- Codex executor path (`gsd-codex-executor`): Claude plans/verifies/commits, Codex
-  writes diffs. Toggled by the `CODEX_EXECUTOR: ON/OFF` line in global CLAUDE.md
-  (template defaults OFF; when OFF, Codex runs only on explicit request).
-- Bootstrap scripts to recreate the whole setup on a new machine, safely (dry-run
-  default, backups always, no silent overwrites).
+- **Small work stays fast:** TDD + verify, with no ceremony.
+- **Big builds can't start without enough context.** A readiness gate (grill → spec →
+  context → tickets → cold read) sits in front of every multi-agent build. Hooks and
+  launchers enforce it.
+- **Team mode:** contracts first, tickets claimed by git push, worktrees, small PRs, a
+  second reviewer on risky work, and a human merges.
+- **Built on others' work:** [Matt Pocock's skills](https://github.com/mattpocock/skills)
+  for planning and implementing, [graphify](https://github.com/Graphify-Labs/graphify)
+  for the code map. Ideas from Addy Osmani (process, review) and Lauren Tan
+  (put rules in structure rather than prose).
+
+**Start here:** [CHEATSHEET.md](CHEATSHEET.md) (5 min) → [docs/HOW_WE_WORK.md](docs/HOW_WE_WORK.md).
 
 ## Install
-
-Agent-driven setup on a fresh machine: point your agent at **`INSTRUCTIONS.md`**
-(phased runbook with verification gates). Manual install:
-
 ```bash
-bash bootstrap/check.sh              # read-only environment check
-bash bootstrap/install.sh            # DRY RUN — review the plan
-bash bootstrap/install.sh --apply    # install (asks before touching CLAUDE.md / vault)
-bash bootstrap/verify.sh             # confirm
-bash tests/run-all.sh                # kit self-tests
+bash bootstrap/install.sh            # dry run
+bash bootstrap/install.sh --apply    # install (asks before touching CLAUDE.md / settings.json; backs up)
+bash bootstrap/verify.sh
+bash ~/.claude/scripts/kit-init.sh   # in each project repo (add --team <lead> for team mode)
 ```
+You need git, bash (Git Bash on Windows), Python 3.10+ and Claude Code. The installer
+pins and installs Matt Pocock's skills and graphify.
 
-Prereqs: git + bash (Git Bash on Windows), Claude Code ≥ 2.1.154, GSD
-(`npx @opengsd/gsd-core@latest`). Optional: headroom/RTK, graphify, Obsidian,
-superpowers/ponytail plugins.
+## What's in it
 
-## Map
-
-| Dir | Contents |
+| Path | What |
 |---|---|
-| `prompts/shared/` | The doctrine: GSD, verification, plugin routing, graphify/Obsidian budgets, Ralph contract, productivity model |
-| `prompts/opus/`, `prompts/sonnet/` | Role prompts: system, session, GSD review/implementation, Ralph supervisor/worker |
-| `prompts/fable/` | The reusable optimization master prompt + Fable's judgment lessons |
-| `skills/`, `agents/`, `workflows/`, `hooks/` | Installable Claude Code assets |
-| `claude/` | CLAUDE.md + settings templates (global, project, rules, memory) |
-| `obsidian/` | Curated-vault templates (decisions, milestones, Ralph handoffs, lessons) |
-| `bootstrap/`, `tests/` | Recreate + verify scripts |
-| `scripts/` | `ralph-afk.ps1` — limit-aware AFK launcher (auto-resumes when usage limit resets) |
-| `docs/` | Architecture, quickstart, recreate guide, design decisions, policies, Ralph manual, troubleshooting |
+| `skills/` | `readiness-gate`, `review`, `codex-executor` (opt-in) |
+| `agents/` | `cold-reader` (gate check), `verifier` (independent review), `ralph` (AFK builder) |
+| `scripts/` | `ready-check.sh` (the gate), `claim.sh` (team tickets), `kit-init.sh`, `ralph-afk.sh`/`.ps1`, `codex-write-fix.sh` |
+| `hooks/scripts/` | `build-gate` (enforces the gate), `spend-warn` (warns only), `dangerous-command-guard`, `session-log` |
+| `workflows/` | `ralph` (gated AFK build with an independent audit) |
+| `templates/` | spec, context, ticket, CHARTER, CODEOWNERS |
+| `claude/` | global + project CLAUDE.md templates |
+| `docs/` | HOW_WE_WORK (the guide), DESIGN_DECISIONS (why), V2_PLAN (the rewrite plan) |
+| `bootstrap/` | install / verify / doctor / uninstall |
+| `tests/` | `bash tests/run-all.sh` |
 
-Start reading at `docs/QUICKSTART.md`, then `docs/ARCHITECTURE.md`,
-then `prompts/fable/FABLE_KNOWLEDGE_TRANSFER_PROMPT.md`.
+v1 (GSD-first) is tagged `v1-gsd`.
 
-## Safety properties
+## Safety
+- Installs default to a dry run and back up everything they replace.
+- Nothing edits `settings.json` or `CLAUDE.md` without asking.
+- Hooks are deterministic bash and never call an LLM.
+- No secrets and no private paths in the repo (checked by tests).
+- Agents never push code, deploy or merge.
 
-Dry-run installs · timestamped backups before any replacement · no secrets, no private
-machine paths (CI-testable: `tests/test-no-secrets.sh`) · hooks are deterministic and
-LLM-free · expensive tools (graph builds, vault writes) are human-gated · uninstall
-removes only kit-installed files.
-
-License: MIT.
+MIT licensed.
