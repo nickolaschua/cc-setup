@@ -1,19 +1,21 @@
 #Requires -Version 5.1
 <#
-ralph-afk.ps1 — limit-aware Ralph AFK launcher (claude-gsd-agentic-productivity-kit)
+ralph-afk.ps1: limit-aware Ralph AFK launcher (cc-setup v2 agentic kit)
 
-Runs bounded headless Ralph iterations (claude -p). When the Claude usage limit
-is hit, parses the reset time from the error output, sleeps until reset (+grace),
-and relaunches a FRESH iteration. .planning/STATE.md is the only memory across
-iterations, so no conversation resume is needed — an interrupted task is redone.
+Runs bounded headless Ralph iterations (claude -p) over the AFK tickets of a READY
+spec in .scratch/<slug>/. When the Claude usage limit is hit, it parses the reset
+time from the error output, sleeps until the reset (plus a grace period), and
+relaunches a FRESH iteration. The tickets and progress.md are the only memory
+across iterations, so an interrupted ticket is simply redone. It refuses to start
+unless ready-check.sh passes. The mac/linux twin is ralph-afk.sh.
 
 Typical detached launch (from an interactive Claude session or any terminal):
   Start-Process powershell -WindowStyle Hidden -ArgumentList @(
     '-NoProfile','-ExecutionPolicy','Bypass',
     '-File',"$HOME\.claude\scripts\ralph-afk.ps1",
-    '-ProjectDir','C:\path\to\repo','-MaxIterations','10')
+    '-ProjectDir','C:\path\to\repo','-Slug','my-feature','-MaxIterations','10')
 
-Watch progress:  Get-Content <repo>\.planning\ralph-afk.log -Tail 20 -Wait
+Watch progress:  Get-Content <repo>\.scratch\<slug>\ralph.log -Tail 20 -Wait
 
 Exit codes: 0 complete/budget done · 1 repeated failures · 2 preflight failed
             3 wall-clock cap · 4 all tasks blocked
@@ -21,6 +23,8 @@ Exit codes: 0 complete/budget done · 1 repeated failures · 2 preflight failed
 [CmdletBinding()]
 param(
   [string]$ProjectDir = ".",
+  [string]$Slug = "",
+  [string]$ReadyCheck = "$HOME\.claude\scripts\ready-check.sh",
   [int]$MaxIterations = 10,
   [int]$MaxTurns = 80,
   [double]$MaxHours = 12,
@@ -83,16 +87,21 @@ if ($MyInvocation.InvocationName -eq '.') { return }
 
 $ProjectDir = (Resolve-Path $ProjectDir).Path
 Set-Location $ProjectDir
-$planning = Join-Path $ProjectDir '.planning'
-if (Test-Path $planning) { $script:LogFile = Join-Path $planning 'ralph-afk.log' }
+$specDir = Join-Path $ProjectDir ".scratch\$Slug"
+if ($Slug -and (Test-Path $specDir)) { $script:LogFile = Join-Path $specDir 'ralph.log' }
 
-# ---- preflight (mirrors RALPH_AFK_CONTRACT) ----
+# ---- preflight (mirrors agents/ralph.md) ----
 $fail = @()
-if (-not (Test-Path (Join-Path $planning 'STATE.md'))) { $fail += '.planning/STATE.md missing - Ralph executes plans, it does not invent them (run /gsd:plan-phase first)' }
+if (-not $Slug) { $fail += '-Slug is required (the .scratch/<slug> spec to build)' }
+elseif (-not (Test-Path $specDir)) { $fail += ".scratch/$Slug not found - run the readiness-gate skill first" }
+else {
+  $rc = & bash $ReadyCheck $Slug --no-write --quiet 2>&1 | Out-String
+  if ($LASTEXITCODE -ne 0) { $fail += "spec '$Slug' is NOT READY - Ralph only builds READY specs: $($rc.Trim())" }
+}
 if (-not (Test-Path (Join-Path $ProjectDir '.git')))   { $fail += 'not a git repository' }
 if (-not (Get-Command $ClaudeCmd -ErrorAction SilentlyContinue)) { $fail += "claude not found on PATH ($ClaudeCmd)" }
 if (Test-Path (Join-Path $ProjectDir '.git')) {
-  $dirty = git -C $ProjectDir status --porcelain 2>$null | Out-String
+  $dirty = (git -C $ProjectDir status --porcelain 2>$null | Where-Object { $_ -notmatch "ralph.log$" }) | Out-String
   if ($dirty.Trim()) { $fail += 'uncommitted changes present - commit or stash before an AFK run (contract: never start over clobber-able work)' }
 }
 if (-not $SkipGuardCheck) {
@@ -119,29 +128,23 @@ if (-not $SkipGuardCheck) {
 }
 
 $workerPromptTemplate = @'
-You are one iteration of a Ralph AFK run (iteration {ITER} of {MAX}). Permission: code-with-local-commits.
-Follow the Ralph AFK contract:
-1. Re-read .planning/STATE.md and the active PLAN.md - they are the only trusted memory across iterations. Prior iterations' claims are NOT trusted; their commits and STATE.md entries are.
-2. Pick up the next incomplete task. If STATE.md marks a blocker on it, move to the next independent task.
-3. Implement -> verify with the task's command -> commit "{type}({phase}-{plan}): {task}" -> update STATE.md with evidence (command + result, one line each).
-4. A task is complete only with passing verification output produced THIS iteration. Failed verification = record the exact error in STATE.md, attempt one root-cause fix; if still failing, mark blocker and move on.
-5. Never: push, deploy, destructive git, secret printing, scope expansion, test weakening, graphify builds, vault scans.
-6. If all tasks are done or blocked, or this is the final iteration: write .planning/ralph-handoff-<date>.md per the contract's 10-point format.
-7. End your output with EXACTLY ONE final line, nothing after it:
-RALPH_STATUS: CONTINUE   (incomplete tasks remain)
-RALPH_STATUS: COMPLETE   (all tasks done, handoff written)
-RALPH_STATUS: BLOCKED    (all remaining tasks blocked, handoff written)
+You are one iteration of a Ralph AFK run: slug {SLUG}, iteration {ITER} of {MAX}.
+Read ~/.claude/agents/ralph.md and follow it exactly (ignore its frontmatter). Build ONE ticket this iteration.
+Tickets and .scratch/{SLUG}/progress.md are the only trusted memory; earlier iterations' claims are not, their commits are.
+If this is the final iteration, or the frontier is empty, write the handoff.
+End your output with EXACTLY ONE final line, nothing after it:
+RALPH_STATUS: CONTINUE | RALPH_STATUS: COMPLETE | RALPH_STATUS: BLOCKED
 '@
 
 $deadline = (Get-Date).AddHours($MaxHours)
 $iter = 1
 $consecFail = 0
-Write-RalphLog "RUN START project=$ProjectDir maxIterations=$MaxIterations maxTurns=$MaxTurns maxHours=$MaxHours"
+Write-RalphLog "RUN START project=$ProjectDir slug=$Slug maxIterations=$MaxIterations maxTurns=$MaxTurns maxHours=$MaxHours"
 
 while ($iter -le $MaxIterations) {
   if ((Get-Date) -gt $deadline) { Write-RalphLog "STOP: wall-clock cap ($MaxHours h) reached"; exit 3 }
 
-  $prompt = $workerPromptTemplate.Replace('{ITER}', "$iter").Replace('{MAX}', "$MaxIterations")
+  $prompt = $workerPromptTemplate.Replace('{ITER}', "$iter").Replace('{MAX}', "$MaxIterations").Replace('{SLUG}', $Slug)
   Write-RalphLog "ITER $iter/$MaxIterations starting"
   $out = & $ClaudeCmd -p $prompt --dangerously-skip-permissions --max-turns $MaxTurns 2>&1 | Out-String
   $code = $LASTEXITCODE
@@ -165,7 +168,7 @@ while ($iter -le $MaxIterations) {
         Write-RalphLog "still limited"
       }
     }
-    Write-RalphLog "relaunching iteration $iter fresh from STATE.md"
+    Write-RalphLog "relaunching iteration $iter fresh from the tickets"
     continue   # interrupted iteration does not consume budget
   }
 
@@ -181,10 +184,10 @@ while ($iter -le $MaxIterations) {
   $status = Get-RalphStatus $out
   if (-not $status) { $status = 'CONTINUE'; Write-RalphLog "WARN: no RALPH_STATUS line in iteration output; assuming CONTINUE" }
   Write-RalphLog "ITER $iter done - status: $status"
-  if ($status -eq 'COMPLETE') { Write-RalphLog 'RUN COMPLETE - read .planning/ralph-handoff-<date>.md'; exit 0 }
+  if ($status -eq 'COMPLETE') { Write-RalphLog "RUN COMPLETE - read .scratch/$Slug/handoff-<date>.md"; exit 0 }
   if ($status -eq 'BLOCKED')  { Write-RalphLog 'RUN BLOCKED - read the handoff for blockers'; exit 4 }
   $iter++
 }
 
-Write-RalphLog "STOP: iteration budget exhausted ($MaxIterations) - read the latest handoff / STATE.md"
+Write-RalphLog "STOP: iteration budget exhausted ($MaxIterations) - read .scratch/$Slug/progress.md and the latest handoff"
 exit 0
