@@ -13,6 +13,6 @@ via the API, and see it in the todo's JSON.
 
 **Status:** ready-for-agent
 
-- [ ] POST /todos accepts an optional `dueDate`; an invalid date returns 400
-- [ ] PATCH /todos/:id can set or clear `dueDate`
+- [ ] POST /todos accepts an optional `dueDate`; a non-`YYYY-MM-DD` or impossible date returns 400
+- [ ] PATCH /todos/:id can change `dueDate`, and `dueDate: null` clears it
 - [ ] API tests cover set, change, clear and the invalid case
