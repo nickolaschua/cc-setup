@@ -1,26 +1,37 @@
 #!/usr/bin/env bash
-# uninstall.sh — removes ONLY files this kit installs (skills/agents by exact name).
-# Restores nothing automatically; backups live in ~/.claude/backups/gsd-kit-*.
-#   ./uninstall.sh          -> dry run
-#   ./uninstall.sh --apply  -> remove, with per-item confirmation
+# uninstall.sh: removes ONLY files this kit installs, by exact name.
+#   uninstall.sh                     dry run
+#   uninstall.sh --apply [--yes]     remove v2 files + the kit's hook entries
+#   uninstall.sh --apply --v1        also remove v1 (GSD) kit files
+# Never touches CLAUDE.md, your other settings, Matt's plugin or graphify (it prints the commands for those).
 set -u
 . "$(dirname "$0")/lib/common.sh"
-DRY=1; [ "${1:-}" = "--apply" ] && DRY=0
+DRY=1; ASSUME_YES=0; V1=0
+for a in "$@"; do case "$a" in --apply) DRY=0 ;; --yes) ASSUME_YES=1 ;; --v1) V1=1 ;; *) echo "usage: uninstall.sh [--apply] [--yes] [--v1]"; exit 2 ;; esac; done
+export ASSUME_YES
 
-KIT_SKILLS="gsd-universal-operating-contract gsd-lite gsd-codex-executor ralph-afk-gsd-loop plugin-budget-router claude-obsidian-project-memory graphify-budgeted-knowledge-graph headroom-token-hygiene setup-maintenance-audit good-shippable-code opus-sonnet-handoff"
-KIT_AGENTS="ralph opus-supervisor sonnet-implementer verifier setup-auditor obsidian-memory-curator"
+rmpath() {
+  [ -e "$1" ] || return 0
+  if [ "$DRY" = 1 ]; then info "[dry-run] would remove $1"; else rm -rf "$1" && ok "removed ${1#"$CLAUDE_DIR"/}"; fi
+}
+for s in $KIT_SKILLS; do rmpath "$CLAUDE_DIR/skills/$s"; done
+for a in $KIT_AGENTS; do rmpath "$CLAUDE_DIR/agents/$a.md"; done
+for f in $KIT_SCRIPTS; do rmpath "$CLAUDE_DIR/scripts/$f"; done
+for f in $KIT_WORKFLOWS; do rmpath "$CLAUDE_DIR/workflows/$f"; done
+rmpath "$HOOK_DIR"; rmpath "$KIT_HOME"
+if [ "$V1" = 1 ]; then
+  for s in $V1_SKILLS; do rmpath "$CLAUDE_DIR/skills/$s"; done
+  for a in $V1_AGENTS; do rmpath "$CLAUDE_DIR/agents/$a.md"; done
+fi
 
-for s in $KIT_SKILLS; do
-  d="$CLAUDE_DIR/skills/$s"
-  [ -d "$d" ] || continue
-  if [ "$DRY" = "1" ]; then info "[dry-run] would remove $d"; elif confirm "Remove skill $s?"; then rm -r "$d" && ok "removed $d"; fi
-done
-for a in $KIT_AGENTS; do
-  f="$CLAUDE_DIR/agents/$a.md"
-  [ -f "$f" ] || continue
-  if [ "$DRY" = "1" ]; then info "[dry-run] would remove $f"; elif confirm "Remove agent $a?"; then rm "$f" && ok "removed $f"; fi
-done
-
-info "CLAUDE.md and settings.json are NOT touched — restore manually from ~/.claude/backups/ if needed."
-info "Obsidian Claude/ folder is NOT touched — user content is never deleted."
-echo "== uninstall $( [ "$DRY" = "1" ] && echo 'dry-run' || echo 'apply' ) complete =="
+S="$CLAUDE_DIR/settings.json"
+if [ -f "$S" ] && grep -q "hooks/agentic-kit" "$S"; then
+  if [ "$DRY" = 1 ]; then info "[dry-run] would ASK to remove the kit's hook entries from settings.json"
+  elif confirm "Remove the kit's hook entries from ~/.claude/settings.json (backup kept)?"; then
+    mkdir -p "$BACKUP_DIR"; cp "$S" "$BACKUP_DIR/settings.json"
+    py "$KIT_DIR/bootstrap/lib/hooks.py" remove "$S" "hooks/agentic-kit" && ok "hook entries removed"
+  fi
+fi
+info "Not touched: ~/.claude/CLAUDE.md (restore from ~/.claude/backups/ if you like)."
+info "To remove the dependencies too: claude plugin uninstall $MATT_PLUGIN ; python -m pip uninstall $GRAPHIFY_PKG"
+echo "== uninstall $( [ "$DRY" = 1 ] && echo 'dry-run' || echo 'apply' ) complete =="

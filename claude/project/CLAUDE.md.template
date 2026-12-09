@@ -1,34 +1,37 @@
-# <PROJECT NAME>
+# <Project name>
+<One line: what this is and who it's for.>
 
-<One-paragraph purpose: what this project is and its core value.>
+MODE: solo
+LEAD:
+GATE_DEFAULT: lite
+CODEX_EXECUTOR: OFF
 
-## Repo map
-- `<dir>/` — <what lives here>
-- `<dir>/` — <what lives here>
+<!--
+- MODE is solo or team. Team mode turns on contracts first, ticket claiming, a second
+  reviewer on high-risk work, and lead-only gate overrides.
+- LEAD is the lead's git user.name (team mode). The lead owns contracts, hotspot files
+  and gate overrides.
+- GATE_DEFAULT is lite (hackathons, prototypes) or full (product work). A spec can
+  override it with `gate:` in its frontmatter.
+-->
 
-## Commands (verified — update when they change)
-- Build: `<command>`
-- Test (all): `<command>`   Test (single): `<command>`
-- Lint: `<command>`   Typecheck: `<command>`
-- Run locally: `<command>`
+## Verified commands
+Only list commands that have actually been run and worked.
+- Install:
+- Test:
+- Typecheck / lint:
+- Run:
 
-## GSD
-- Artifacts: `.planning/` (STATE.md is session memory — read it first).
-- Workflow: full GSD for features/refactors; gsd-lite for small fixes.
-- Commits: `{type}({phase}-{plan}): {task}` during plan execution.
+## Where things are
+- Specs and tickets: `.scratch/<slug>/` (readiness-gate skill)
+- Domain terms: `GLOSSARY.md` · decisions: `docs/adr/`
+- Code map: `graphify-out/GRAPH_REPORT.md`, which a git hook rebuilds. Query it with
+  `graphify query "<q>"`.
 
-## Architecture invariants
-- <invariant that must not be violated, e.g. "UI never imports from db/ directly">
-- <error-handling / data-flow rules>
+## No-touch zones
+Agents stop and ask before changing these:
+- Contracts: <path to shared API types / schema>
+- Generated code: <path>
 
-## Validation gates (definition of done for this repo)
-- <e.g. "npm test && npm run lint pass">
-- <e.g. "manual: exercise the changed page once">
-
-## What NOT to do here
-- <e.g. "never edit generated/ files — regenerate instead">
-- <e.g. "no new dependencies without a decision record">
-
-## Ralph constraints for this repo
-- Allowed: <e.g. src/, tests/>. Forbidden: <e.g. migrations/, .github/>.
-- Verification command for Ralph tasks: `<command>`
+## Invariants
+- <Rules this codebase must keep, e.g. "all money is integer cents".>

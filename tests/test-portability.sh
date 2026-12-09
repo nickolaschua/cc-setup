@@ -1,29 +1,38 @@
 #!/usr/bin/env bash
-# Portability: required structure present, JSON parses, workflows are valid-ish JS.
+# test-portability.sh: required files exist, scripts parse, no v1 leftovers, no bash-4-only syntax.
 set -u
 KIT="$(cd "$(dirname "$0")/.." && pwd)"
 STATUS=0
+pass() { echo "ok   - $1"; }
+bad()  { echo "FAIL - $1"; STATUS=1; }
 
-for p in README.md LICENSE .gitignore \
-  bootstrap/check.sh bootstrap/install.sh bootstrap/verify.sh bootstrap/uninstall.sh bootstrap/doctor.sh \
-  prompts/shared/GSD_UNIVERSAL_CONTRACT.md prompts/shared/RALPH_AFK_CONTRACT.md \
-  prompts/opus/OPUS_SYSTEM_PROMPT.md prompts/sonnet/SONNET_SYSTEM_PROMPT.md \
+for p in README.md CHEATSHEET.md LICENSE docs/HOW_WE_WORK.md docs/DESIGN_DECISIONS.md \
   claude/global/CLAUDE.md.template claude/project/CLAUDE.md.template \
-  hooks/settings.example.json workflows/ralph-afk-gsd.workflow.js \
-  obsidian/templates/Decision\ Record.md; do
-  [ -e "$KIT/$p" ] && echo "present: $p" || { echo "MISSING: $p"; STATUS=1; }
+  templates/spec.md templates/context.md templates/ticket.md templates/CHARTER.md templates/CODEOWNERS \
+  workflows/ralph.workflow.js bootstrap/lib/hooks.py; do
+  [ -e "$KIT/$p" ] || bad "missing: $p"
 done
+pass "required files present"
 
-if command -v python >/dev/null 2>&1; then
-  for j in hooks/settings.example.json claude/global/settings.json.template plugins/claude-gsd-productivity-plugin/.claude-plugin/plugin.json; do
-    python -c "import json,sys;json.load(open(sys.argv[1],encoding='utf-8'))" "$KIT/$j" \
-      && echo "json ok: $j" || { echo "JSON FAIL: $j"; STATUS=1; }
-  done
-fi
+for s in "$KIT"/scripts/*.sh "$KIT"/hooks/scripts/*.sh "$KIT"/bootstrap/*.sh; do
+  bash -n "$s" || bad "syntax: $s"
+  # mac ships bash 3.2: no associative arrays, mapfile/readarray, or ${var,,}
+  grep -nE 'declare -A|mapfile|readarray|\$\{[A-Za-z_]+,,\}|\$\{[A-Za-z_]+\^\^\}' "$s" && bad "bash-4-only syntax in $s"
+done
+pass "shell scripts parse and avoid bash-4-only syntax"
 
 if command -v node >/dev/null 2>&1; then
+  # Workflow scripts use top-level await/return, so wrap them in an async function to syntax-check.
   for w in "$KIT"/workflows/*.workflow.js; do
-    node --check "$w" >/dev/null 2>&1 && echo "js ok: $(basename "$w")" || { echo "JS syntax note: $(basename "$w") (workflow globals expected — verify by running in Claude Code)"; }
+    tmp="$(mktemp).mjs"
+    { echo "const args={},agent=async()=>({}),phase=()=>{},log=()=>{},parallel=async()=>[],pipeline=async()=>[];"
+      echo "export async function __wf(){"; sed 's/^export const meta/const meta/' "$w"; echo "}"; } > "$tmp"
+    node --check "$tmp" 2>/dev/null && pass "workflow parses: $(basename "$w")" || bad "workflow syntax: $(basename "$w")"
+    rm -f "$tmp"
   done
 fi
+
+left="$(grep -rlniE 'gsd|\.planning/|STATE\.md|opus-supervisor|sonnet-implementer|obsidian' "$KIT" --exclude-dir=.git --exclude-dir=tests \
+  --exclude=CHANGELOG.md --exclude=README.md --exclude=V2_PLAN.md --exclude=DESIGN_DECISIONS.md --exclude=common.sh --exclude=install.sh --exclude=uninstall.sh --exclude=doctor.sh 2>/dev/null)"
+[ -z "$left" ] && pass "no v1 (GSD / model-role / Obsidian) references outside history files" || { bad "v1 references in:"; echo "$left" | sed 's/^/      /'; }
 exit $STATUS

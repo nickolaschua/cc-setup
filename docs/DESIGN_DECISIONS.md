@@ -1,66 +1,76 @@
-# Design Decisions
+# Design decisions (v2)
 
-Format: decision · rationale · evidence · alternatives · portability · maintenance.
+Each entry gives the decision and why. v1's decisions are in the `v1-gsd` tag.
 
-## D1. GSD as universal default, encoded in global CLAUDE.md (not a hook)
-- **Rationale:** a CLAUDE.md policy costs ~0 marginal tokens per prompt; a
-  UserPromptSubmit router hook costs a process spawn every prompt.
-- **Evidence:** GSD already installed (21 commands); 3 projects shipped/progressed with it.
-- **Alternatives:** prompt-router hook (staged in hooks/, disabled); forcing GSD for
-  everything (rejected — non-code questions don't need artifacts).
-- **Maintenance:** re-check after GSD updates (`npx @opengsd/gsd-core@latest`).
+## D1. Drop GSD; compose small skills
+GSD's phases and `.planning/` files added ceremony to work that didn't need it. v1
+was also too much to read and hard to onboard. Matt Pocock's skills give the
+planning pieces (grilling, spec, tickets, implement) without a framework. We own
+only the gate, its enforcement, team coordination, Ralph, review and safety.
 
-## D2. Opus plans/reviews, Sonnet implements, Haiku only mechanical
-- **Rationale:** matches model economics; `opusplan` automates the split in plan mode.
-- **Evidence:** model-config docs (aliases incl. opusplan); agent frontmatter supports
-  per-agent `model:`.
-- **Alternatives:** one model for everything (wastes Opus or under-plans with Sonnet).
-- **Portability:** agent files carry the routing; no env var needed. The old global
-  `CLAUDE_CODE_SUBAGENT_MODEL=haiku` was REMOVED because it forced every subagent to
-  haiku and broke role routing.
+## D2. A readiness gate in front of every multi-agent build
+Parallel agents amplify vague intent. The gate is passed only when a fresh agent
+could build every ticket from what's written down. That's the cold read. A
+deterministic script (`ready-check.sh`) decides, not an LLM. Two levels: **lite** for
+hackathons, **full** for products.
 
-## D3. everything-claude-code disabled; ideas absorbed, files not vendored
-- **Rationale:** ~90 always-listed skill descriptions + ~20 hooks per turn was the
-  single largest context/latency load; its used surface (verification loop, reviewers,
-  session resume) is covered by GSD + built-ins (/code-review, /security-review,
-  /verify) + superpowers.
-- **Evidence:** plugin forensics 2026-07-06; hooks confirmed LLM-free but numerous.
-- **Alternatives:** keep-and-route (still pays full context cost); vendor files
-  (duplicate maintenance for redundant content).
-- **Rollback:** one settings.json toggle.
+## D3. Enforce with structure, not prose (Lauren Tan)
+- The gate is enforced by a PreToolUse hook and by the Ralph launchers.
+- Ticket claims go through git.
+- Kit size is capped by a test.
+- Failure messages always name the fix.
 
-## D4. superpowers kept, subordinated to GSD
-- **Rationale:** its process skills are genuinely good and map 1:1 into GSD phases;
-  conflict resolved by hierarchy (GSD owns workflow, superpowers skills are tools).
-- **Alternatives:** disable (loses TDD/debugging discipline); let both compete (context
-  churn and doctrine fights).
+Prose (`HOW_WE_WORK.md`) explains. Tooling enforces.
 
-## D5. Graphify manual + milestone-gated with an optional blocking guard
-- **Rationale:** owner mandate; full builds are the expensive path, queries are cheap.
-- **Evidence:** graphify is a 712-line personal skill, currently wired to NO hooks —
-  policy prevents regression rather than fixing breakage.
+## D4. A cold read's hash ignores Owner, Status and checkboxes
+Claiming or ticking a ticket must not invalidate its cold read. Changing what it
+asks for must.
 
-## D6. Obsidian = curated Claude/ folder in the real vault, filesystem writes
-- **Rationale:** owner wants an organised vault, not a dump; template + milestone
-  gates enforce that. Filesystem transport = zero new dependencies.
-- **Alternatives:** claude-obsidian wiki system (powerful but heavier; kept as separate
-  experiment); Obsidian MCP/CLI (not installed; unnecessary for curated writes).
+## D5. What the gate covers: Workflow, `ralph`, and worktree-isolated agents
+By convention, implementers run in worktrees. That lets the hook tell builders from
+research agents without guessing from prompt text. Research and explore agents are
+never gated.
 
-## D7. Hooks: minimal, bash, staged-off by default
-- **Rationale:** PowerShell startup ~1s makes per-tool PS hooks expensive; Claude Code
-  permissions already gate dangerous commands; warn-first beats block-first.
-- **Evidence:** the broken `rtk hook claude` (bare name, binary off PATH) failed
-  silently on every Bash call for days — hooks must be few and testable.
+## D6. Overrides are logged and never hard-blocked (lead-only in team mode)
+A gate nobody can step around gets uninstalled. The override needs a one-line
+reason, lands in `.scratch/overrides.log`, and goes into the PR.
 
-## D8. Ralph = agent + contract + workflow, completion gated on evidence
-- **Rationale:** string-matched completion promises get gamed; verification commands
-  don't. Budget caps (iterations, blocked-count) bound the worst case.
-- **Evidence:** Ralph-loop ecosystem practices (max-iterations as primary safety).
+## D7. Ambiguity: decide, log, continue, with an explicit stop list
+Asking about every small choice kills AFK runs. Guessing on irreversible ones is
+worse. The stop list: schema changes, data deletion, contracts and public APIs,
+auth, new dependencies, no-touch zones, push or deploy.
 
-## D9. Repo is canonical; ~/.claude is an install target
-- **Rationale:** reproducibility ("point another computer at it"); edits happen in the
-  repo, installs are re-runnable with backups.
+## D8. No model-role system; spend is warn-only
+v1's Opus-plans/Sonnet-implements handoffs were slow and lost context. Now the top
+model implements and reviews, and lookups use cheaper models. `spend-warn` warns the
+person (spawns, model choice, worktree count) but never blocks.
 
-## D10. Six agents instead of nine
-- plugin-forensics + cost-sentinel → setup-auditor; graphify-cartographer → skill.
-  Overlapping standing roles bloat the agent list each session for no capability gain.
+## D9. Team tickets are files in the repo, claimed by git push
+No tracker to set up for a weekend. `claim.sh` pushes the claim from a temp worktree
+straight to the default branch, so the first push wins (the same lock-by-git
+approach Anthropic used for its 16-agent C compiler). GitHub Issues is future work.
+
+## D10. Contracts first in team mode
+Parallel agents collide on shared files and drift off the contract. The lead commits
+API shapes, types, schema and stubs before parallel work starts, and the gate checks
+that commit is on main.
+
+## D11. graphify, code-only, rebuilt by hooks, gitignored
+Code-only extraction uses tree-sitter and no LLM, so it costs nothing. It runs in about
+10 s on a mid-size repo and is deterministic, so each machine rebuilds its own graph
+with no merge conflicts. The LLM pass over docs is deferred. "Why" lives in the repo
+(GLOSSARY, ADRs, specs), not in the graph.
+
+## D12. Review depth follows blast radius (Addy Osmani)
+- **Solo:** a fresh verifier, reading test changes first.
+- **Team, high-risk:** a second, different reviewer as well.
+- **Always:** a human merges.
+
+## D13. No Obsidian in v2.0
+Personal and per-hackathon vaults are designed (see V2_PLAN, "Future work") but
+deferred, to keep v2 small.
+
+## D14. Install with bootstrap scripts, not as a plugin
+The hooks need stable script paths, and `ready-check.sh` is called from skills,
+agents, hooks and launchers. Copying to `~/.claude/` gives one predictable location.
+Matt's skills and graphify are pinned dependencies (`bootstrap/lib/common.sh`).

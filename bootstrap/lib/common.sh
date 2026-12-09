@@ -1,21 +1,46 @@
 #!/usr/bin/env bash
-# common.sh — shared helpers for bootstrap scripts. Bash (Git Bash on Windows works).
+# common.sh: shared helpers, the list of kit-managed files, and pinned versions.
+# Bash; Git Bash works on Windows.
 set -u
 
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CLAUDE_DIR="${CLAUDE_DIR:-$HOME/.claude}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-BACKUP_DIR="$CLAUDE_DIR/backups/gsd-kit-$STAMP"
+BACKUP_DIR="$CLAUDE_DIR/backups/agentic-kit-$STAMP"
+KIT_HOME="$CLAUDE_DIR/agentic-kit"          # templates + docs the skills point at
+HOOK_DIR="$CLAUDE_DIR/hooks/agentic-kit"
+
+# ---- pinned dependencies (bump deliberately; record the date) ----
+MATT_SKILLS_URL="https://github.com/mattpocock/skills.git"
+MATT_SKILLS_REF="v1.3.2"                    # pinned 2026-12-08
+MATT_PLUGIN="mattpocock-skills@mattpocock"
+GRAPHIFY_PKG="graphifyy"
+GRAPHIFY_VERSION="0.9.128"                  # pinned 2026-12-08 (PyPI)
+
+# ---- what this kit installs ----
+KIT_SKILLS="readiness-gate review codex-executor"
+KIT_AGENTS="cold-reader verifier ralph"
+KIT_SCRIPTS="ready-check.sh claim.sh kit-init.sh ralph-afk.sh ralph-afk.ps1 codex-write-fix.sh"
+KIT_HOOKS="build-gate.sh spend-warn.sh dangerous-command-guard.sh session-log.sh"
+KIT_WORKFLOWS="ralph.workflow.js"
+# v1 (GSD-first) names, removed by uninstall.sh and flagged by doctor.sh
+V1_SKILLS="gsd-universal-operating-contract gsd-lite gsd-codex-executor ralph-afk-gsd-loop plugin-budget-router claude-obsidian-project-memory graphify-budgeted-knowledge-graph headroom-token-hygiene setup-maintenance-audit good-shippable-code opus-sonnet-handoff"
+V1_AGENTS="opus-supervisor sonnet-implementer setup-auditor obsidian-memory-curator"
 
 info()  { printf '  %s\n' "$*"; }
 ok()    { printf 'OK    %s\n' "$*"; }
 warn()  { printf 'WARN  %s\n' "$*"; }
 fail()  { printf 'FAIL  %s\n' "$*"; }
+have()  { command -v "$1" >/dev/null 2>&1; }
 
-have() { command -v "$1" >/dev/null 2>&1; }
+# A path both bash and Windows tools understand (C:/Users/... on Windows).
+native_path() { if have cygpath; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
 
-# backup_then_copy <src> <dest> <dryrun:0|1>
-# Backs up dest if it exists, then copies src over it. Never deletes.
+# The Python that has (or will get) graphify.
+# On Windows "python3" is often a Microsoft Store stub that exists but doesn't run.
+py() { if python3 -c '' >/dev/null 2>&1; then python3 "$@"; else python "$@"; fi; }
+
+# backup_then_copy <src> <dest> <dryrun:0|1>: backs up dest if it exists, then copies src over it.
 backup_then_copy() {
   local src="$1" dest="$2" dry="$3"
   if [ "$dry" = "1" ]; then
@@ -24,16 +49,18 @@ backup_then_copy() {
   fi
   mkdir -p "$(dirname "$dest")"
   if [ -e "$dest" ]; then
-    mkdir -p "$BACKUP_DIR/$(dirname "${dest#"$HOME"/}")"
-    cp -r "$dest" "$BACKUP_DIR/${dest#"$HOME"/}"
+    mkdir -p "$BACKUP_DIR/$(dirname "${dest#"$CLAUDE_DIR"/}")"
+    cp -r "$dest" "$BACKUP_DIR/${dest#"$CLAUDE_DIR"/}"
+    rm -rf "$dest"
   fi
   cp -r "$src" "$dest"
-  ok "installed: $dest"
+  ok "installed: ${dest#"$CLAUDE_DIR"/}"
 }
 
-# confirm <question> — returns 0 on yes. Auto-no when non-interactive.
+# confirm <question>: returns 0 on yes. ASSUME_YES=1 answers yes; non-interactive answers no.
 confirm() {
-  if [ ! -t 0 ]; then warn "non-interactive: skipping '$1'"; return 1; fi
+  [ "${ASSUME_YES:-0}" = 1 ] && return 0
+  if [ ! -t 0 ]; then warn "non-interactive: skipping '$1' (use --yes to accept)"; return 1; fi
   printf '%s [y/N] ' "$1"
   read -r ans
   [ "$ans" = "y" ] || [ "$ans" = "Y" ]

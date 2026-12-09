@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# codex-write-fix.sh — REQUIRED for CODEX_EXECUTOR ON on Windows.
+# codex-write-fix.sh — REQUIRED for codex-executor writes on Windows.
 #
 # Why: the openai-codex plugin's companion runtime asks Codex for a
 # "workspace-write" sandbox on write handoffs. On Windows there is no OS-level

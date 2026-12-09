@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# kit-init.sh: set up the current git repo for the agentic kit. Safe to re-run.
+#
+#   kit-init.sh [--team <lead-name>] [--gate lite|full]
+#
+# Steps:
+#  - CLAUDE.md from the project template, only if missing. It never overwrites an
+#    existing one; it prints the lines to add instead.
+#  - .gitignore entries for graphify-out/ and Ralph logs.
+#  - .graphifyignore with sensible exclusions.
+#  - graphify git hooks: code-only rebuilds, no LLM, no cost. Then a first build.
+#  - Team mode: CHARTER.md and .github/CODEOWNERS from templates, if missing.
+set -u
+KIT="${AGENTIC_KIT_HOME:-$HOME/.claude/agentic-kit}"
+LEAD=""; GATE="lite"
+while [ $# -gt 0 ]; do
+  case "$1" in --team) LEAD="${2:-}"; shift ;; --gate) GATE="${2:-lite}"; shift ;;
+    *) echo "usage: kit-init.sh [--team <lead>] [--gate lite|full]" >&2; exit 2 ;; esac; shift
+done
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "kit-init: run this inside a git repo" >&2; exit 2; }
+cd "$ROOT"
+say() { printf '%s\n' "$*"; }
+
+if [ -f CLAUDE.md ]; then
+  grep -qE '^MODE:' CLAUDE.md && say "ok    CLAUDE.md already has MODE" || {
+    say "note  CLAUDE.md exists; add these lines near the top yourself:"
+    say "        MODE: $( [ -n "$LEAD" ] && echo team || echo solo )"; say "        LEAD: $LEAD"; say "        GATE_DEFAULT: $GATE"; }
+else
+  sed -e "s/^MODE: solo/MODE: $( [ -n "$LEAD" ] && echo team || echo solo )/" -e "s/^LEAD:$/LEAD: $LEAD/" \
+      -e "s/^GATE_DEFAULT: lite/GATE_DEFAULT: $GATE/" "$KIT/claude/project/CLAUDE.md.template" > CLAUDE.md
+  say "ok    wrote CLAUDE.md (fill in the verified commands and no-touch zones)"
+fi
+
+touch .gitignore
+for p in 'graphify-out/' '.scratch/*/ralph.log'; do
+  grep -qxF "$p" .gitignore || { echo "$p" >> .gitignore; say "ok    .gitignore += $p"; }
+done
+[ -f .graphifyignore ] || { printf '%s\n' node_modules/ dist/ build/ .next/ coverage/ vendor/ '*.min.js' '*.lock' .scratch/ > .graphifyignore; say "ok    wrote .graphifyignore"; }
+
+G=""
+command -v graphify >/dev/null 2>&1 && G="graphify"
+[ -z "$G" ] && python -m graphify --version >/dev/null 2>&1 && G="python -m graphify"
+if [ -n "$G" ]; then
+  $G hook install >/dev/null 2>&1 && say "ok    graphify git hooks installed (code-only rebuild on commit/checkout/merge)" || say "WARN  graphify hook install failed; run '$G hook install' yourself"
+  $G update . >/dev/null 2>&1 && say "ok    graphify-out/ built" || say "WARN  first graphify build failed; run '$G update .'"
+else
+  say "WARN  graphify not found; run bootstrap/install.sh --apply, then re-run kit-init.sh"
+fi
+
+if [ -n "$LEAD" ]; then
+  [ -f CHARTER.md ] || { cp "$KIT/templates/CHARTER.md" CHARTER.md; say "ok    wrote CHARTER.md (lead: fill it in)"; }
+  [ -f .github/CODEOWNERS ] || { mkdir -p .github; cp "$KIT/templates/CODEOWNERS" .github/CODEOWNERS; say "ok    wrote .github/CODEOWNERS (replace @lead, then turn on code-owner review in branch protection)"; }
+fi
+say "done. Next: commit these files. For a big build, run the readiness-gate skill."

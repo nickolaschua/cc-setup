@@ -1,15 +1,17 @@
 # Security
 
-This kit is configuration + prompts + shell scripts; it installs nothing globally and
-runs no network services. Security posture:
+This kit is configuration, prompts and shell scripts. It runs no services.
 
-- No secrets are stored or required by the kit. `tests/test-no-secrets.sh` guards the
-  repo; run it before pushing.
-- Hooks provided are deterministic, LLM-free, and make no network calls.
-- `bootstrap/install.sh` defaults to dry-run, backs up anything it replaces, and asks
-  before touching CLAUDE.md, settings, or the Obsidian vault.
-- Trust boundaries and the public-repo sanitation checklist:
-  `docs/SECURITY_AND_PRIVACY.md`.
+- **No secrets.** The kit stores and requires none. `tests/test-no-secrets.sh` guards the repo.
+- **Hooks** are deterministic, LLM-free bash that makes no network calls.
+  `build-gate` reads only local files and git.
+- **Installer:**
+  - `bootstrap/install.sh` defaults to a dry run and backs up anything it replaces.
+  - It asks before touching `CLAUDE.md` or `settings.json`.
+  - It installs third-party pieces at pinned versions only: Matt Pocock's skills (a git
+    tag) and graphify (a PyPI version).
+- **Agent limits:** agents never push code, deploy or merge. `claim.sh` pushes only a
+  one-line ticket claim. Ralph launchers refuse to run with
+  `--dangerously-skip-permissions` unless `dangerous-command-guard` is registered.
 
-Report issues by opening a GitHub issue (no sensitive details — this is personal
-tooling, not a service).
+Report issues by opening a GitHub issue, without sensitive details.
