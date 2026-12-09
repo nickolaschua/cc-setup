@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 (unreleased, branch v2)
+## 2.0.0 — 2026-12-09
 
 A rewrite. v1 (GSD-first) is tagged `v1-gsd`.
 
