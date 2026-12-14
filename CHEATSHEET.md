@@ -32,4 +32,5 @@ bash ~/.claude/scripts/kit-init.sh --team "Alice"  # team: Alice is the lead
 - The agent decides and logs small ambiguities, and stops for risky ones.
 - About 4 agent threads per person. Merge small PRs often. A human merges.
 
-Full guide: `docs/HOW_WE_WORK.md`.
+Worked example: `docs/WALKTHROUGH.md`. Rules: `docs/HOW_WE_WORK.md`.
+After a Claude Code update: `bash bootstrap/doctor.sh --live` (checks the gate still fires).

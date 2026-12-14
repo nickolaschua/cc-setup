@@ -93,7 +93,8 @@ expect 1 "full: bad Mode fails" "Mode must be"
 expect 0 "lite: Mode not checked" "^READY" --level lite
 teardown
 
-setup; ed 's/an invalid date returns 400/an invalid date returns 422/' "$R/.scratch/due-dates/issues/01-set-due-date.md"
+setup; ed 's/date returns 400/date returns 422/' "$R/.scratch/due-dates/issues/01-set-due-date.md"
+grep -q 'returns 422' "$R/.scratch/due-dates/issues/01-set-due-date.md" || { echo "FAIL - test setup: ticket edit didn't apply (fixture wording changed?)"; STATUS=1; }
 expect 1 "editing a ticket makes its cold read stale" "stale"
 teardown
 

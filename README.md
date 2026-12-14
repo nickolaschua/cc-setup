@@ -14,7 +14,7 @@ works solo, and in teams at hackathons and on real products.
   for the code map. Ideas from Addy Osmani (process, review) and Lauren Tan
   (put rules in structure rather than prose).
 
-**Start here:** [CHEATSHEET.md](CHEATSHEET.md) (5 min) → [docs/HOW_WE_WORK.md](docs/HOW_WE_WORK.md).
+**Start here:** [CHEATSHEET.md](CHEATSHEET.md) (5 min) → [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) (one feature end to end) → [docs/HOW_WE_WORK.md](docs/HOW_WE_WORK.md) (the rules).
 
 ## Install
 ```bash
@@ -37,7 +37,7 @@ pins and installs Matt Pocock's skills and graphify.
 | `workflows/` | `ralph` (gated AFK build with an independent audit) |
 | `templates/` | spec, context, ticket, CHARTER, CODEOWNERS |
 | `claude/` | global + project CLAUDE.md templates |
-| `docs/` | HOW_WE_WORK (the guide), DESIGN_DECISIONS (why), V2_PLAN (the rewrite plan) |
+| `docs/` | HOW_WE_WORK (the rules), WALKTHROUGH (one feature end to end), DESIGN_DECISIONS (why), V2_PLAN (the rewrite plan) |
 | `bootstrap/` | install / verify / doctor / uninstall |
 | `tests/` | `bash tests/run-all.sh` |
 

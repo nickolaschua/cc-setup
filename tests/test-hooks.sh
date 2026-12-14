@@ -69,5 +69,6 @@ out=$(printf '{"session_id":"s2","tool_name":"Agent","tool_input":{"subagent_typ
 echo "$out" | grep -q "lookup agent" && pass "warns on top-tier model for lookups" || bad "lookup model warn"
 out=$(printf '{"session_id":"s3","tool_name":"Agent","tool_input":{"subagent_type":"Explore","model":"haiku"}}' | bash "$H/spend-warn.sh")
 [ -z "$out" ] && pass "cheap lookup agent: silent" || bad "false warning: $out"
+grep -q " BLOCK " "$HOME/.claude/logs/agentic-kit.log" 2>/dev/null && pass "build-gate logs its blocks (doctor --live relies on this)" || bad "no BLOCK lines logged"
 rm -rf "$R" "$HOME"
 exit $STATUS

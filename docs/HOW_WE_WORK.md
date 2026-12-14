@@ -132,4 +132,22 @@ Set `MODE: team` and `LEAD: <git user.name>` in the project CLAUDE.md
 | Templates | `~/.claude/agentic-kit/templates/` |
 | Logs | `~/.claude/logs/agentic-kit*.log` |
 | Overrides | `.scratch/overrides.log` |
-| A complete example spec | the kit's `tests/fixtures/due-dates/` |
+| A complete example spec | the kit's `tests/fixtures/due-dates/`; story in `docs/WALKTHROUGH.md` |
+
+## 9. Maintenance
+The kit is meant to need almost none.
+
+| What | How often | How |
+|---|---|---|
+| Global `~/.claude/CLAUDE.md` | Only on kit upgrades | `git pull` + `install.sh --apply` |
+| Project `CLAUDE.md` | At setup; then only when a command or no-touch zone changes | Edit by hand |
+| Code map (`graphify-out/`) | Never | Git hooks rebuild it |
+| `.scratch/<slug>/` | Per big build (it's the work, not upkeep) | Delete or keep when done |
+| Pinned deps (Matt's skills, graphify) | When you choose; they never change under you | Bump in `bootstrap/lib/common.sh`, re-install, run the tests |
+| **After each Claude Code update** | ~1 minute | `bash bootstrap/doctor.sh --live` |
+
+**The one real risk is Claude Code changing under the kit.** Tool names or hook input
+can change in an update, and then `build-gate` would silently stop firing.
+`doctor.sh --live` catches this: it asks the real CLI to make a gated call (haiku, a
+few cents) and checks the hook blocked it. Every block is logged to
+`~/.claude/logs/agentic-kit.log`.

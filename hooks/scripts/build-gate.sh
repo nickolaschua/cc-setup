@@ -27,6 +27,7 @@ esac
 cd "$PROJ" 2>/dev/null || exit 0
 git rev-parse --git-dir >/dev/null 2>&1 || exit 0   # not a repo, nothing to gate
 ROOT="$(git rev-parse --show-toplevel)"
+logblock() { mkdir -p "$(dirname "$LOG")"; echo "$(date '+%F %T') BLOCK $tool in $ROOT: $1" >> "$LOG"; }
 
 # --- override ---
 reason="$(printf '%s' "$input" | grep -oE 'GATE_OVERRIDE:[^"\\]*' | head -1 | sed -E 's/^GATE_OVERRIDE:[[:space:]]*//; s/[[:space:]]+$//')"
@@ -60,6 +61,7 @@ Fix: run the readiness-gate skill, then name the spec in the call (".scratch/<sl
 or args {"slug": "<slug>"}). If this isn't a build (research or a one-off), add
 "GATE_OVERRIDE: <reason>".
 EOF
+  logblock "no spec named"
   exit 2
 fi
 
@@ -71,4 +73,5 @@ fi
   echo "$out" | grep -E '^(FAIL|      fix:)' | head -12
   echo "Fix these (the readiness-gate skill walks through them), or add GATE_OVERRIDE: <reason>."
 } >&2
+logblock "spec $slug not ready"
 exit 2

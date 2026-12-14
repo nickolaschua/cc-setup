@@ -74,3 +74,7 @@ deferred, to keep v2 small.
 The hooks need stable script paths, and `ready-check.sh` is called from skills,
 agents, hooks and launchers. Copying to `~/.claude/` gives one predictable location.
 Matt's skills and graphify are pinned dependencies (`bootstrap/lib/common.sh`).
+
+## D15. Kit file cap raised from 35 to 36 for WALKTHROUGH.md
+People couldn't see how a ticket gets from an idea to READY without piecing together
+the skill and a fixture. A worked story is cheaper than everyone working it out alone.

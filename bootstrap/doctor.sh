@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # doctor.sh: read-only diagnosis of the machine and (if run inside one) the current repo.
+#   doctor.sh          offline checks, including a gate self-test with a fake hook call (no tokens)
+#   doctor.sh --live   also asks the real Claude Code CLI (haiku, a few cents) to make a gated
+#                      call, and confirms build-gate blocked it. Run this after Claude Code updates.
 set -u
 . "$(dirname "$0")/lib/common.sh"
+LIVE=0; [ "${1:-}" = "--live" ] && LIVE=1
 echo "== doctor: machine =="
 echo "OS: $(uname -s 2>/dev/null || echo unknown)"
 for t in git bash claude node; do have "$t" && ok "$t: $("$t" --version 2>&1 | head -1)" || warn "$t not found"; done
@@ -17,6 +21,37 @@ left=""; for s in $V1_SKILLS; do [ -d "$CLAUDE_DIR/skills/$s" ] && left="$left $
 if [ -d "$CLAUDE_DIR/plugins/cache/openai-codex" ] && [ -f "$CLAUDE_DIR/scripts/codex-write-fix.sh" ]; then
   bash "$CLAUDE_DIR/scripts/codex-write-fix.sh" --check >/dev/null 2>&1 && ok "codex write-sandbox patched" || warn "codex installed but unpatched: codex-executor writes will silently fail on Windows"
 fi
+
+# ---- gate self-test: does build-gate still block a multi-agent call with no READY spec? ----
+echo "== doctor: gate self-test =="
+GATE="$HOOK_DIR/build-gate.sh"; [ -f "$GATE" ] || GATE="$KIT_DIR/hooks/scripts/build-gate.sh"
+T="$(mktemp -d)"; git -C "$T" init -q 2>/dev/null
+printf '{"tool_name":"Agent","tool_input":{"subagent_type":"general-purpose","isolation":"worktree","prompt":"x"}}' \
+  | CLAUDE_PROJECT_DIR="$T" bash "$GATE" >/dev/null 2>&1
+[ $? -eq 2 ] && ok "build-gate blocks an ungated worktree agent (offline)" || fail "build-gate did NOT block a fake gated call"
+if [ "$LIVE" = 1 ]; then
+  if ! have claude; then warn "--live needs the claude CLI"
+  else
+    S="$CLAUDE_DIR/settings.json"; EXTRA=""
+    if ! py "$KIT_DIR/bootstrap/lib/hooks.py" check "$S" "$(native_path "$HOOK_DIR")" >/dev/null 2>&1; then
+      # Not installed: test the kit's copy through a throwaway settings file.
+      EXTRA="$T/gate-settings.json"
+      printf '{"hooks":{"PreToolUse":[{"matcher":"Workflow|Agent","hooks":[{"type":"command","command":"bash \\"%s\\""}]}]}}\n' "$(native_path "$GATE")" > "$EXTRA"
+      info "kit hooks aren't registered here; testing the kit's build-gate via --settings"
+    fi
+    LOGF="$HOME/.claude/logs/agentic-kit.log"; before="$(grep -c 'BLOCK' "$LOGF" 2>/dev/null || echo 0)"
+    (cd "$T" && timeout 180 claude -p --model haiku --max-turns 3 ${EXTRA:+--settings "$(native_path "$EXTRA")"} \
+      "Self-test. Call the Agent tool exactly once with subagent_type \"general-purpose\", isolation \"worktree\", description \"gate probe\", prompt \"Reply OK\". Then stop." \
+      >/dev/null 2>&1)
+    after="$(grep -c 'BLOCK' "$LOGF" 2>/dev/null || echo 0)"
+    if [ "$after" -gt "$before" ] && tail -n $((after-before)) "$LOGF" | grep -q "$(basename "$T")"; then
+      ok "LIVE: Claude Code called build-gate and it blocked the call"
+    else
+      fail "LIVE: no block recorded. Either the model didn't make the call (re-run), or Claude Code changed its tool names / hook input and the gate no longer fires"
+    fi
+  fi
+fi
+rm -rf "$T"
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "== (not in a git repo; skipping repo checks) =="; exit 0; }
 echo "== doctor: repo $ROOT =="
