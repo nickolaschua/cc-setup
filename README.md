@@ -32,7 +32,7 @@ pins and installs Matt Pocock's skills and graphify.
 |---|---|
 | `skills/` | `readiness-gate`, `review`, `codex-executor` (opt-in) |
 | `agents/` | `cold-reader` (gate check), `verifier` (independent review), `ralph` (AFK builder) |
-| `scripts/` | `ready-check.sh` (the gate), `ticket.sh` (claim/done/frontier; local files or GitHub Issues), `kit-init.sh`, `ralph-afk.sh`/`.ps1`, `codex-write-fix.sh` |
+| `scripts/` | `ready-check.sh` (the gate), `ticket.sh` (claim/done/frontier; local files or GitHub Issues), `docs-check.sh` (docs can't point at code that's gone), `kit-init.sh`, `ralph-afk.sh`/`.ps1`, `codex-write-fix.sh` |
 | `hooks/scripts/` | `build-gate` (enforces the gate), `spend-warn` (warns only), `dangerous-command-guard`, `session-log` |
 | `workflows/` | `ralph` (gated AFK build with an independent audit) |
 | `templates/` | spec, context, ticket, CHARTER, CODEOWNERS |

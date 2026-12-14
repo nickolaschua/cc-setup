@@ -32,7 +32,9 @@ PROTOCOL:
    - contract changes
    - secrets
    - leftover debug output or TODOs
-4. Re-run every verification command from `context.md` and every claimed command
+4. Run `bash ~/.claude/scripts/docs-check.sh`. Any FAIL (a doc naming code that the
+   change moved or removed) is a finding to fix in this change.
+   Re-run every verification command from `context.md` and every claimed command
    yourself. Capture the key output lines. If you can't run a command, the work is
    NOT verified. Say why.
 5. Go through the criteria one by one: point to the diff and the passing output

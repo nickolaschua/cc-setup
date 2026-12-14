@@ -23,7 +23,7 @@ R="$(mktemp -d)"
 git -C "$R" init -q -b main; git -C "$R" config core.autocrlf false
 git -C "$R" config user.email t@t; git -C "$R" config user.name alice
 echo x > "$R/a"; git -C "$R" add -A; git -C "$R" commit -qm init; SHA="$(git -C "$R" rev-parse --short HEAD)"
-mkdir -p "$R/.scratch"; cp -r "$KIT/tests/fixtures/due-dates" "$R/.scratch/due-dates"
+cp -r "$KIT/tests/fixtures/app/." "$R/"; mkdir -p "$R/.scratch"; cp -r "$KIT/tests/fixtures/due-dates" "$R/.scratch/due-dates"
 sed -i.bak "s/CONTRACT_SHA/$SHA/" "$R/.scratch/due-dates/spec.md"; rm -f "$R/.scratch/due-dates/spec.md.bak"
 for nn in 01 02; do
   t="$(ls "$R/.scratch/due-dates/issues/$nn"-*.md)"

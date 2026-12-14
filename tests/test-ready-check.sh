@@ -29,7 +29,7 @@ setup() {
   git -C "$R" init -q -b main && git -C "$R" config core.autocrlf false && git -C "$R" config user.email t@t && git -C "$R" config user.name tester
   mkdir -p "$R/src/contracts" && echo "export type Todo = { dueDate?: string }" > "$R/src/contracts/todo.ts"
   git -C "$R" add -A && git -C "$R" commit -qm "contracts" && SHA="$(git -C "$R" rev-parse --short HEAD)"
-  mkdir -p "$R/.scratch" && cp -r "$FIX" "$R/.scratch/due-dates"
+  cp -r "$KIT/tests/fixtures/app/." "$R/"; mkdir -p "$R/.scratch" && cp -r "$FIX" "$R/.scratch/due-dates"
   sed -i.bak "s/CONTRACT_SHA/$SHA/" "$R/.scratch/due-dates/spec.md" && rm -f "$R/.scratch/due-dates/spec.md.bak"
   coldread 01 pass; coldread 02 pass
 }
@@ -123,6 +123,10 @@ teardown
 
 setup; ed 's/^| test | `npm test` | `Tests: 14 passed, 14 total` |/| test | `npm test` | |/; /^| typecheck /d' "$R/.scratch/due-dates/context.md"
 expect 1 "a command without proof doesn't count" "no verified command"
+teardown
+
+setup; ed 's#src/todo/service.ts::TodoService::list#src/todo/store.ts::TodoStore::list#' "$R/.scratch/due-dates/context.md"
+expect 1 "context.md naming code that doesn't exist fails" "points at code that doesn't exist"
 teardown
 
 setup; ed 's/^gate: full/gate: lite/' "$R/.scratch/due-dates/spec.md"; rm "$R/.scratch/due-dates/cold-read/02.md"

@@ -93,3 +93,16 @@ backend in `ticket.sh`, and nothing else.
   body: one API call reads them, and older `gh` versions still work. Native GitHub
   dependencies are also set, for the UI.
 - **The gate fails closed without network.** `--offline` checks the last pulled copy.
+
+## D17. Graph accuracy: parse code, review docs, check the links (cap 36 -> 37 for docs-check.sh)
+A wrong knowledge graph is worse than none, because people stop trusting all of it.
+So nothing in the shared graph is guessed:
+- Code structure comes from tree-sitter parsing.
+- The "why" comes from reviewed docs (ADRs, glossary, specs).
+- The links between them are `path::Symbol` references that `docs-check.sh` verifies
+  on every run.
+
+graphify's LLM pass over docs stays out: it costs tokens, differs from machine to
+machine, and its INFERRED / "semantically similar" edges are exactly the noise we're
+avoiding. A one-off LLM pass over unstructured material (PDFs, notes) can be run by
+hand into a separate output, never merged.

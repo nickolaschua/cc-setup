@@ -20,7 +20,7 @@ GRAPHIFY_VERSION="0.9.128"                  # pinned 2026-12-08 (PyPI)
 # ---- what this kit installs ----
 KIT_SKILLS="readiness-gate review codex-executor"
 KIT_AGENTS="cold-reader verifier ralph"
-KIT_SCRIPTS="ready-check.sh ticket.sh kit-init.sh ralph-afk.sh ralph-afk.ps1 codex-write-fix.sh"
+KIT_SCRIPTS="ready-check.sh ticket.sh docs-check.sh kit-init.sh ralph-afk.sh ralph-afk.ps1 codex-write-fix.sh"
 KIT_HOOKS="build-gate.sh spend-warn.sh dangerous-command-guard.sh session-log.sh"
 KIT_WORKFLOWS="ralph.workflow.js"
 # v1 (GSD-first) names, removed by uninstall.sh and flagged by doctor.sh

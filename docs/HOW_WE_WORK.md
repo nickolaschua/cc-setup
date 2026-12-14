@@ -80,6 +80,15 @@ project CLAUDE.md. The default is lite.
   - decision logs
 
   Each fact lives in one place. Don't write docs that only restate the code.
+- **Docs point at code checkably.** In backticks, write `src/todo.ts` or <!-- docs-check: ignore -->
+  `src/todo.ts::TodoService::list`, not a bare `TodoService`. <!-- docs-check: ignore -->
+  - `docs-check.sh` FAILs any doc whose path or symbol no longer exists, so a rename
+    can't silently rot the docs.
+  - In ADRs, the glossary and `context.md`, it also warns on bare code names.
+  - It runs in `ready-check` (on `context.md`), at review (the verifier) and in
+    `doctor`. Add `bash ~/.claude/scripts/docs-check.sh` to CI.
+- **No LLM-extracted facts in the shared graph.** Accuracy comes from parsing (code)
+  and review (docs).
 
 ## 5. Agents and spend
 - **Lookups** (search, reading, research): Explore, or `model: haiku`/`sonnet`.

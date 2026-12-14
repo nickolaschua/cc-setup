@@ -87,6 +87,7 @@ in the prompt. It's logged, and in team mode only alice can do it.
 | Lead-only overrides, contracts first | `build-gate` + `ready-check.sh` |
 | Hotspot files | CODEOWNERS + branch protection (turn it on in GitHub) |
 | Tests not weakened, writer doesn't grade itself | `verifier` agent + human review |
+| Docs and `context.md` match the code | `docs-check.sh` (in ready-check, the verifier, `doctor`, CI) |
 
 `/implement-spec` puts implementers in worktrees, so its runs are normally gated.
 Whether the hook sees a given run depends on how Claude creates the worktree.

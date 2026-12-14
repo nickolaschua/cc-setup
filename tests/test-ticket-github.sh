@@ -14,7 +14,7 @@ export FAKE_GH_DB="$(native "$W/gh.json")"
 export AGENTIC_KIT_GH="$PY $(native "$KIT/tests/fake_gh.py")"
 git init -q -b main "$R"; git -C "$R" config user.name alice; git -C "$R" config user.email a@x; git -C "$R" config core.autocrlf false
 printf 'MODE: solo\nTRACKER: github\nGATE_DEFAULT: full\n' > "$R/CLAUDE.md"
-mkdir -p "$R/.scratch"; cp -r "$KIT/tests/fixtures/due-dates" "$R/.scratch/"
+cp -r "$KIT/tests/fixtures/app/." "$R/"; mkdir -p "$R/.scratch"; cp -r "$KIT/tests/fixtures/due-dates" "$R/.scratch/"
 rm -rf "$R/.scratch/due-dates/cold-read"
 git -C "$R" add -A; git -C "$R" commit -qm init
 D="$R/.scratch/due-dates"; I="$D/issues"

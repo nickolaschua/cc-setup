@@ -7,7 +7,8 @@
 #
 # Checks .scratch/<slug>/ in the current git repo. It is READY when all of these hold:
 #   spec.md     has the required sections and an empty "Open Questions"
-#   context.md  has at least one verified command with proof
+#   context.md  has at least one verified command with proof, and every code path or
+#               path::Symbol it names exists (docs-check.sh)
 #   issues/     every ticket has acceptance criteria and Blocked by / Owner
 #               (plus Mode / Risk at the full level)
 #   cold-read/  required tickets have a passing cold read whose hash matches the ticket
@@ -158,6 +159,12 @@ else
   if [ "$rows" -lt 1 ]; then
     fail "context.md has no verified command with proof" "run the test/build commands and record command + trimmed output in the Verified Commands table"
   else ok "context.md: $rows verified command(s)"; fi
+  if dc="$(cd "$ROOT" && bash "$(dirname "$0")/docs-check.sh" --files "${CTX#$ROOT/}" --quiet --no-update 2>&1)"; then
+    ok "context.md: its code references exist"
+  else
+    fail "context.md points at code that doesn't exist: $(echo "$dc" | grep -m1 '^FAIL' | sed -E 's/^FAIL[[:space:]]+[^ ]+ //')" \
+      "update the Code Map / No-touch Zones to match the code (all of them: docs-check.sh --files ${CTX#$ROOT/}; just changed code? graphify update .)"
+  fi
   if [ "$LEVEL" = full ]; then
     for s in "Glossary and ADRs" "No-touch Zones"; do
       has_section "$CTX" "$s" && [ -n "$(section "$CTX" "$s" | tr -d '[:space:]')" ] \

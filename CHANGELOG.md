@@ -13,6 +13,12 @@
 - `ready-check.sh` refreshes tickets from the tracker first, fails closed without
   network, and has `--offline`.
 - Ticket references may be `#12` as well as `01`.
+- **`scripts/docs-check.sh`** checks the code references in your docs.
+  - Docs that name code as `path` or `path::Symbol` are checked against the repo and the
+    code graph.
+  - A path or symbol that has moved or vanished is a FAIL. In ADRs, the glossary and
+    `context.md`, bare code names get a WARN.
+  - It runs in `ready-check` (`context.md`), the verifier and `doctor` (D17).
 
 ## 2.0.1 — 2026-12-14
 

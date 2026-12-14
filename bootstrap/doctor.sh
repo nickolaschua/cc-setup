@@ -66,6 +66,8 @@ if [ -f "$ROOT/graphify-out/graph.json" ]; then
   case "$head" in "") ;; "${built:-none}"*) ok "graph is current" ;; *) warn "graph may be stale (built ${built:-?}, HEAD ${head:0:8}); run graphify update ." ;; esac
 else warn "no graphify-out/ (run kit-init.sh)"; fi
 grep -qs graphify "$ROOT/.git/hooks/post-commit" && ok "graphify git hook installed" || warn "graphify git hook missing (run kit-init.sh)"
+dcs="$(cd "$ROOT" && bash "$CLAUDE_DIR/scripts/docs-check.sh" --quiet 2>&1 | tail -1)"
+case "$dcs" in *" 0 FAIL"*) ok "${dcs#docs-check: }" ;; "") ok "docs-check: nothing to check" ;; *) warn "$dcs (details: docs-check.sh)" ;; esac
 for d in "$ROOT"/.scratch/*/; do
   [ -d "$d" ] || continue; s="$(basename "$d")"
   (cd "$ROOT" && bash "$CLAUDE_DIR/scripts/ready-check.sh" "$s" --quiet --no-write >/dev/null 2>&1) && ok "spec $s: READY" || info "spec $s: not ready"
