@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.1 — 2026-12-14
+
+- docs/WALKTHROUGH.md: one feature from idea to merge.
+- HOW_WE_WORK section 9: what needs maintaining and how often.
+- doctor.sh: offline gate self-test, plus `--live`, which confirms the real Claude Code CLI
+  still triggers build-gate (run after Claude Code updates).
+- build-gate logs every block to `~/.claude/logs/agentic-kit.log`.
+- Fix: the stale-cold-read test had silently stopped editing its ticket. It now fails
+  loudly if its edit misses.
+
 ## 2.0.0 — 2026-12-09
 
 A rewrite. v1 (GSD-first) is tagged `v1-gsd`.
