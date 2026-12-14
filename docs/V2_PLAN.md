@@ -233,13 +233,121 @@ work; size test passes.
 
 ---
 
-## Future work
+## Future work (status as of 2026-12-14)
 - **Obsidian.** Personal vault as its own git repo (lessons, decisions, context about
   me). Per-hackathon shared vault as `/vault` inside the hackathon repo, synced by
   git; one file per person/ticket, append-only `log.md`, single-owner `index.md`,
   lint pass. Optional Relay for live co-editing. Never dump graphify's per-node export
   into a shared vault. Researched 2026-12-07; not started.
-- **GitHub Issues** as the team queue (claim by assignee / first branch push,
-  `ready-for-agent` labels, Addy's factory model) — replaces repo-file tickets when
-  teams outgrow them.
-- **Graphify LLM doc pass** once there are enough docs to justify the tokens.
+- **GitHub Issues as the queue.** Done on branch `tracker-github` (D16), tested against a
+  fake `gh` only. Needs one real run before merge.
+- **Graphify LLM doc pass.** Decided against for the shared graph (D17). `docs-check.sh`
+  keeps the doc-to-code links exact instead.
+- **GitLab backend.** One more `ticket.sh` backend using `glab`. First confirm that
+  GitLab note ids only ever increase, which the claim race depends on.
+
+---
+
+## Next work (handoff, 2026-12-14)
+
+Branch `tracker-github` (pushed, not merged) holds GitHub Issues (`ticket.sh`),
+`docs-check.sh` and CI (`.github/workflows/tests.yml`). Build on top of it.
+
+### A. The `/implement-spec` gap
+**Problem.** Matt Pocock's `/implement-spec` builds tickets in parallel worktrees, but it
+doesn't know about `ticket.sh`. With `TRACKER: github` it never claims or closes the
+issues. In local mode it edits `Status:` lines by hand, so nothing protects against
+two people or agents taking the same ticket. Its worktree agents are gated by
+`build-gate` only when a prompt names `.scratch/<slug>`.
+
+**Suggested solution: give Matt's skills a tracker doc, don't fork his skill.** Matt's
+skills take every ticket operation from `docs/agents/issue-tracker.md` and the
+`## Agent skills` block in CLAUDE.md, which `/setup-matt-pocock-skills` normally
+writes. `kit-init.sh` should write a kit version of both, for either tracker:
+
+| Operation | What the doc tells them to do |
+|---|---|
+| Publish | Write drafts to `.scratch/<slug>/issues/NN-*.md` (templates/ticket.md). Github: `ticket.sh push <slug>` after the person approves the breakdown. |
+| Fetch | Read the file. Github: run `ticket.sh pull <slug>` first. |
+| Frontier | `ticket.sh frontier <slug> [--afk]` |
+| Claim | Each implementer runs `ticket.sh claim <slug> <NN> --as "<agent> (<user>)"` before any work. If refused, pick another ticket. |
+| Close work | `ticket.sh done <slug> <NN> --note "<command>: <key output>"`; PR or commit says `Refs #N`. |
+| Can't finish | `ticket.sh block <slug> <NN> --note "<why>"` |
+| Subagent prompts | Always include the `.scratch/<slug>` path, so `build-gate` can find the spec. |
+
+Also write `docs/agents/domain.md` (GLOSSARY + `docs/adr/`, with `path::Symbol`
+references; see D17).
+
+**Done when:**
+- In a sandbox repo, `/implement-spec` on a READY spec claims every ticket through
+  `ticket.sh` and closes it, in local mode and in github mode (against the fake `gh`).
+- A second concurrent run can't take the same ticket.
+- `kit-init` doesn't overwrite an existing tracker doc. It prints what to merge, like it
+  does for CLAUDE.md.
+- There's a test, and the docs (HOW_WE_WORK, WALKTHROUGH) are updated.
+
+**Check first:**
+- That worktree claims behave in local mode: claims push from a temp worktree to
+  origin, and `done` edits the file inside the implementer's worktree.
+- Whether Matt's merger subagent then merges those edits cleanly.
+
+### B. Codex support (and a provider-neutral core)
+**Goal.** The same kit works when the agent is Codex instead of Claude Code.
+
+**Already provider-neutral:**
+- `ready-check.sh`, `ticket.sh`, `docs-check.sh` and `kit-init.sh`;
+- the readiness-gate artifacts in `.scratch/`;
+- `docs/HOW_WE_WORK.md`.
+
+**Claude-specific:**
+- hooks (`build-gate`, `spend-warn`, guard, session-log);
+- skills and agents frontmatter;
+- workflows;
+- the `claude` launchers;
+- `doctor --live`.
+
+**Research first, from current primary sources (not memory):**
+- how Codex loads project instructions (`AGENTS.md`);
+- whether it supports skills or custom agents and in what format;
+- what hook or approval mechanisms exist that could enforce the gate;
+- how `codex exec` runs headless, for an AFK launcher.
+
+**Then:**
+- `kit-init --agent claude|codex|both` writes `AGENTS.md`, which points at the same
+  HOW_WE_WORK and project rules.
+- Enforce the gate the best way Codex allows. If there's no hook equivalent, enforce it
+  in the launcher and in git (a pre-push or CI check that a build branch's spec is
+  READY).
+- Port the Ralph launcher, or make it agent-agnostic.
+- Install support in bootstrap.
+- Write down in DESIGN_DECISIONS exactly which rules are *enforced* and which are only
+  *advised* under Codex. Don't overclaim.
+
+Leave GitLab out of scope unless it's trivial; it's a separate `ticket.sh` backend.
+
+### C. Lauren pass (was phase 8)
+**What it is.** Review the kit against Lauren Tan's principles for coding environments
+and her pstack. Research them from her primary sources; don't paraphrase from memory.
+
+**How:**
+- For each principle: say where the kit follows it, where it doesn't, and propose the
+  smallest structural change. Prefer a check, a hook or a test over more prose.
+- Candidates already known:
+  - `/no-prose` on HOW_WE_WORK, the CLAUDE templates and the skills: what prose could
+    become a check?
+  - Lint and error messages that name the fix.
+  - Banning recurring risky APIs per product repo.
+  - The fact that "small vs big" is judged by the agent and only partly enforced.
+
+**Output:** a short findings doc, then the changes, with the person approving the list
+first. Real-use evidence would sharpen this, but the person chose to do it now.
+
+### Rules for all three
+- Read `docs/HOW_WE_WORK.md`, `docs/DESIGN_DECISIONS.md` (D1–D17) and this file before
+  starting.
+- `bash tests/run-all.sh` must pass, and CI must pass on Linux, macOS and Windows.
+  New behaviour needs a test.
+- Kit size caps are enforced by `tests/test-kit-size.sh` (37 files now). Raising one
+  needs a D-entry saying why. Prefer extending an existing file.
+- Commits end with the Co-Authored-By line. Work on a branch. Never push to `main`,
+  merge or tag without the person's explicit OK.

@@ -13,6 +13,8 @@
 - `ready-check.sh` refreshes tickets from the tracker first, fails closed without
   network, and has `--offline`.
 - Ticket references may be `#12` as well as `01`.
+- **CI** (`.github/workflows/tests.yml`): the full suite plus `docs-check` on Linux, macOS
+  (bash 3.2) and Windows (Git Bash), on every push and PR.
 - **`scripts/docs-check.sh`** checks the code references in your docs.
   - Docs that name code as `path` or `path::Symbol` are checked against the repo and the
     code graph.
