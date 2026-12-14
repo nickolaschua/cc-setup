@@ -61,8 +61,11 @@ in the prompt. It's logged, and in team mode only alice can do it.
   Ralph takes the AFK tickets, does TDD, commits each ticket, logs any decisions it
   made, and stops on the stop list (schema, auth, new dependencies, …).
 - **Team:**
-  - bob runs `claim.sh due-dates 01`. If alice claims it at the same moment, the first
-    push wins and the other person is told to pick another ticket.
+  - bob runs `ticket.sh frontier due-dates` to see what's startable, then
+    `ticket.sh claim due-dates 01`. If alice claims it at the same moment, only one
+    of them wins and the other is told to pick another ticket.
+  - With `TRACKER: github`, the tickets were pushed as issues #1 and #2 right after you
+    approved them. Claims show up as comments, and `done` closes the issue.
   - Ticket 02 can't be claimed until 01 is done.
   - Everyone builds in their own worktree and merges small PRs every 30–60 minutes.
 
@@ -80,7 +83,7 @@ in the prompt. It's logged, and in team mode only alice can do it.
 |---|---|
 | Big builds need READY | `build-gate` hook (Workflow, `ralph`, worktree agents) + both Ralph launchers |
 | Small vs big | the agent's judgement (global CLAUDE.md). A big job done by a single agent isn't hook-gated |
-| One owner per ticket | `claim.sh` (git push race) |
+| One owner per ticket | `ticket.sh` (git push race, or earliest claim comment on GitHub) |
 | Lead-only overrides, contracts first | `build-gate` + `ready-check.sh` |
 | Hotspot files | CODEOWNERS + branch protection (turn it on in GitHub) |
 | Tests not weakened, writer doesn't grade itself | `verifier` agent + human review |

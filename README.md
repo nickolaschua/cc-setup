@@ -7,7 +7,7 @@ works solo, and in teams at hackathons and on real products.
 - **Big builds can't start without enough context.** A readiness gate (grill → spec →
   context → tickets → cold read) sits in front of every multi-agent build. Hooks and
   launchers enforce it.
-- **Team mode:** contracts first, tickets claimed by git push, worktrees, small PRs, a
+- **Team mode:** contracts first, race-safe ticket claims (repo files or GitHub Issues), worktrees, small PRs, a
   second reviewer on risky work, and a human merges.
 - **Built on others' work:** [Matt Pocock's skills](https://github.com/mattpocock/skills)
   for planning and implementing, [graphify](https://github.com/Graphify-Labs/graphify)
@@ -32,7 +32,7 @@ pins and installs Matt Pocock's skills and graphify.
 |---|---|
 | `skills/` | `readiness-gate`, `review`, `codex-executor` (opt-in) |
 | `agents/` | `cold-reader` (gate check), `verifier` (independent review), `ralph` (AFK builder) |
-| `scripts/` | `ready-check.sh` (the gate), `claim.sh` (team tickets), `kit-init.sh`, `ralph-afk.sh`/`.ps1`, `codex-write-fix.sh` |
+| `scripts/` | `ready-check.sh` (the gate), `ticket.sh` (claim/done/frontier; local files or GitHub Issues), `kit-init.sh`, `ralph-afk.sh`/`.ps1`, `codex-write-fix.sh` |
 | `hooks/scripts/` | `build-gate` (enforces the gate), `spend-warn` (warns only), `dangerous-command-guard`, `session-log` |
 | `workflows/` | `ralph` (gated AFK build with an independent audit) |
 | `templates/` | spec, context, ticket, CHARTER, CODEOWNERS |

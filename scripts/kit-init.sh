@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # kit-init.sh: set up the current git repo for the agentic kit. Safe to re-run.
 #
-#   kit-init.sh [--team <lead-name>] [--gate lite|full]
+#   kit-init.sh [--team <lead-name>] [--gate lite|full] [--tracker local|github]
 #
 # Steps:
 #  - CLAUDE.md from the project template, only if missing. It never overwrites an
@@ -10,13 +10,15 @@
 #  - .graphifyignore with sensible exclusions.
 #  - graphify git hooks: code-only rebuilds, no LLM, no cost. Then a first build.
 #  - Team mode: CHARTER.md and .github/CODEOWNERS from templates, if missing.
+#  - --tracker github: TRACKER line, checks the gh CLI, gitignores the pulled ticket copies.
 set -u
 KIT="${AGENTIC_KIT_HOME:-$HOME/.claude/agentic-kit}"
-LEAD=""; GATE="lite"
+LEAD=""; GATE="lite"; TRACKER="local"
 while [ $# -gt 0 ]; do
-  case "$1" in --team) LEAD="${2:-}"; shift ;; --gate) GATE="${2:-lite}"; shift ;;
-    *) echo "usage: kit-init.sh [--team <lead>] [--gate lite|full]" >&2; exit 2 ;; esac; shift
+  case "$1" in --team) LEAD="${2:-}"; shift ;; --gate) GATE="${2:-lite}"; shift ;; --tracker) TRACKER="${2:-local}"; shift ;;
+    *) echo "usage: kit-init.sh [--team <lead>] [--gate lite|full] [--tracker local|github]" >&2; exit 2 ;; esac; shift
 done
+case "$TRACKER" in local|github) ;; *) echo "kit-init: --tracker must be local or github (gitlab is planned)" >&2; exit 2 ;; esac
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "kit-init: run this inside a git repo" >&2; exit 2; }
 cd "$ROOT"
 say() { printf '%s\n' "$*"; }
@@ -24,10 +26,10 @@ say() { printf '%s\n' "$*"; }
 if [ -f CLAUDE.md ]; then
   grep -qE '^MODE:' CLAUDE.md && say "ok    CLAUDE.md already has MODE" || {
     say "note  CLAUDE.md exists; add these lines near the top yourself:"
-    say "        MODE: $( [ -n "$LEAD" ] && echo team || echo solo )"; say "        LEAD: $LEAD"; say "        GATE_DEFAULT: $GATE"; }
+    say "        MODE: $( [ -n "$LEAD" ] && echo team || echo solo )"; say "        LEAD: $LEAD"; say "        GATE_DEFAULT: $GATE"; say "        TRACKER: $TRACKER"; }
 else
   sed -e "s/^MODE: solo/MODE: $( [ -n "$LEAD" ] && echo team || echo solo )/" -e "s/^LEAD:$/LEAD: $LEAD/" \
-      -e "s/^GATE_DEFAULT: lite/GATE_DEFAULT: $GATE/" "$KIT/claude/project/CLAUDE.md.template" > CLAUDE.md
+      -e "s/^GATE_DEFAULT: lite/GATE_DEFAULT: $GATE/" -e "s/^TRACKER: local/TRACKER: $TRACKER/" "$KIT/claude/project/CLAUDE.md.template" > CLAUDE.md
   say "ok    wrote CLAUDE.md (fill in the verified commands and no-touch zones)"
 fi
 
@@ -50,5 +52,11 @@ fi
 if [ -n "$LEAD" ]; then
   [ -f CHARTER.md ] || { cp "$KIT/templates/CHARTER.md" CHARTER.md; say "ok    wrote CHARTER.md (lead: fill it in)"; }
   [ -f .github/CODEOWNERS ] || { mkdir -p .github; cp "$KIT/templates/CODEOWNERS" .github/CODEOWNERS; say "ok    wrote .github/CODEOWNERS (replace @lead, then turn on code-owner review in branch protection)"; }
+fi
+if [ "$TRACKER" = github ]; then
+  grep -qxF '.scratch/*/issues/' .gitignore || { echo '.scratch/*/issues/' >> .gitignore; say "ok    .gitignore += .scratch/*/issues/ (a copy of the GitHub issues; ticket.sh refreshes it)"; }
+  if ! command -v gh >/dev/null 2>&1; then say "WARN  TRACKER: github needs the gh CLI: https://cli.github.com, then 'gh auth login'"
+  elif ! gh auth status >/dev/null 2>&1; then say "WARN  gh isn't logged in: run 'gh auth login'"
+  else say "ok    gh CLI logged in"; fi
 fi
 say "done. Next: commit these files. For a big build, run the readiness-gate skill."

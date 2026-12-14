@@ -10,8 +10,8 @@ This kit is configuration, prompts and shell scripts. It runs no services.
   - It asks before touching `CLAUDE.md` or `settings.json`.
   - It installs third-party pieces at pinned versions only: Matt Pocock's skills (a git
     tag) and graphify (a PyPI version).
-- **Agent limits:** agents never push code, deploy or merge. `claim.sh` pushes only a
-  one-line ticket claim. Ralph launchers refuse to run with
+- **Agent limits:** agents never push code, deploy or merge. `ticket.sh` pushes only a
+  one-line ticket claim, or posts claim/done comments on GitHub issues. Ralph launchers refuse to run with
   `--dangerously-skip-permissions` unless `dangerous-command-guard` is registered.
 
 Report issues by opening a GitHub issue, without sensitive details.

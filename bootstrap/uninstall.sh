@@ -16,7 +16,7 @@ rmpath() {
 }
 for s in $KIT_SKILLS; do rmpath "$CLAUDE_DIR/skills/$s"; done
 for a in $KIT_AGENTS; do rmpath "$CLAUDE_DIR/agents/$a.md"; done
-for f in $KIT_SCRIPTS; do rmpath "$CLAUDE_DIR/scripts/$f"; done
+for f in $KIT_SCRIPTS claim.sh; do rmpath "$CLAUDE_DIR/scripts/$f"; done   # claim.sh: 2.0.x name
 for f in $KIT_WORKFLOWS; do rmpath "$CLAUDE_DIR/workflows/$f"; done
 rmpath "$HOOK_DIR"; rmpath "$KIT_HOME"
 if [ "$V1" = 1 ]; then

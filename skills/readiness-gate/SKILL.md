@@ -71,6 +71,12 @@ Every ticket needs:
 Show the person the breakdown: titles, what blocks what, and what each delivers.
 Revise until they approve it. This is the one required human step.
 
+With `TRACKER: github` in the project CLAUDE.md, run `bash ~/.claude/scripts/ticket.sh push <slug>`
+after approval. Each draft becomes a GitHub issue (labels for spec, Mode and Risk; blockers
+linked), and `issues/` is replaced by a copy named by issue number (`12-*.md`). Cold-read
+those copies. From then on the issues are the source of truth: edit them on GitHub, never
+the copies, and let `ticket.sh pull` (which `ready-check.sh` runs) refresh them.
+
 ## 6. Cold reads
 Spawn one `cold-reader` agent per ticket that needs one, at most 4 at a time.
 Pass each one only the ticket path.
@@ -87,8 +93,8 @@ When a cold read comes back:
 - For each blocking question, fix the ticket or the spec (re-grill if a *decision*
   is missing), then cold-read that ticket again.
 
-Editing a ticket makes its old cold read stale. Claiming a ticket or ticking its
-boxes doesn't.
+Editing a ticket (or its issue) makes its old cold read stale. Claiming a ticket or
+ticking its boxes doesn't.
 
 ## 7. Check
 `bash ~/.claude/scripts/ready-check.sh <slug>`

@@ -108,10 +108,15 @@ Set `MODE: team` and `LEAD: <git user.name>` in the project CLAUDE.md
 (`kit-init.sh --team <lead>`).
 1. **Contracts first.** Nobody builds in parallel until the lead's contracts commit is
    on main. The gate checks for it.
-2. **Tickets are files in the repo.** Claim one with `claim.sh <slug> <NN>`.
-   - The claim is pushed to main, and the first push wins.
-   - You can't claim a ticket someone else owns, or one whose blockers aren't done.
-   - Work only the frontier: tickets whose blockers are all done.
+2. **Claim tickets with `ticket.sh`**: `claim`, `release`, `done`, `block`, and
+   `frontier` to list what's startable. It works the same for both trackers
+   (`TRACKER:` in the project CLAUDE.md):
+   - **local:** tickets are files in `.scratch/<slug>/issues/`. A claim is pushed to
+     main, and the first push wins.
+   - **github:** tickets are issues. After you approve the breakdown, `ticket.sh push`
+     publishes the drafts. A claim is a `claim: <name>` comment, and the earliest wins.
+   - Either way, you can't claim a ticket someone else owns, or one whose blockers
+     aren't done.
 3. **Vertical slices, one owner each.** Each person's agents work in their own git
    worktrees (`claude --worktree <name>`, or `isolation: worktree`).
 4. **Hotspots** (routes, registries, config, contracts) belong to the lead through
@@ -128,7 +133,7 @@ Set `MODE: team` and `LEAD: <git user.name>` in the project CLAUDE.md
 | Thing | Where |
 |---|---|
 | Specs, tickets, cold reads, progress, handoffs | `.scratch/<slug>/` |
-| Kit scripts | `~/.claude/scripts/` (`ready-check.sh`, `claim.sh`, `kit-init.sh`, `ralph-afk.*`) |
+| Kit scripts | `~/.claude/scripts/` (`ready-check.sh`, `ticket.sh`, `kit-init.sh`, `ralph-afk.*`) |
 | Templates | `~/.claude/agentic-kit/templates/` |
 | Logs | `~/.claude/logs/agentic-kit*.log` |
 | Overrides | `.scratch/overrides.log` |

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.1.0 (unreleased)
+
+- **GitHub Issues as the ticket queue** (`TRACKER: github`, `kit-init.sh --tracker github`).
+  - Drafts are pushed as issues after you approve the breakdown, with labels for spec,
+    Mode and Risk, and blockers linked.
+  - Claims are race-free `claim:` comments.
+  - The gate, cold reads and Ralph are unchanged, because `ticket.sh pull` renders issues
+    into the same ticket files (D16).
+- **`scripts/ticket.sh` replaces `claim.sh`:** `claim`, `release`, `done`, `block`,
+  `frontier`, `push` and `pull`, for both trackers.
+- `ready-check.sh` refreshes tickets from the tracker first, fails closed without
+  network, and has `--offline`.
+- Ticket references may be `#12` as well as `01`.
+
 ## 2.0.1 — 2026-12-14
 
 - docs/WALKTHROUGH.md: one feature from idea to merge.

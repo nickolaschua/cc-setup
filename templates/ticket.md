@@ -2,7 +2,7 @@
 Ticket template for cc-setup v2. It is Matt Pocock's /to-tickets local format
 plus the v2 fields: Owner, Mode, Risk.
 Save as .scratch/<slug>/issues/NN-<slug>.md, numbered in dependency order.
-Claim a ticket with scripts/claim.sh <slug> <NN>; the first push wins.
+Claim with ticket.sh claim <slug> <NN>. With TRACKER: github, write tickets here as drafts, then ticket.sh push <slug> turns them into issues.
 -->
 
 # <NN>: <Ticket title>

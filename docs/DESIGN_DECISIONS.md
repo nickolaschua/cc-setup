@@ -16,7 +16,7 @@ hackathons, **full** for products.
 
 ## D3. Enforce with structure, not prose (Lauren Tan)
 - The gate is enforced by a PreToolUse hook and by the Ralph launchers.
-- Ticket claims go through git.
+- Ticket claims go through git, or through GitHub's ordered comment ids.
 - Kit size is capped by a test.
 - Failure messages always name the fix.
 
@@ -45,10 +45,10 @@ v1's Opus-plans/Sonnet-implements handoffs were slow and lost context. Now the t
 model implements and reviews, and lookups use cheaper models. `spend-warn` warns the
 person (spawns, model choice, worktree count) but never blocks.
 
-## D9. Team tickets are files in the repo, claimed by git push
-No tracker to set up for a weekend. `claim.sh` pushes the claim from a temp worktree
-straight to the default branch, so the first push wins (the same lock-by-git
-approach Anthropic used for its 16-agent C compiler). GitHub Issues is future work.
+## D9. Team tickets are files in the repo by default, claimed by git push
+No tracker to set up for a weekend. `ticket.sh claim` pushes the claim from a temp
+worktree straight to the default branch, so the first push wins (the same lock-by-git
+approach Anthropic used for its 16-agent C compiler). GitHub Issues is an option (D16).
 
 ## D10. Contracts first in team mode
 Parallel agents collide on shared files and drift off the contract. The lead commits
@@ -78,3 +78,18 @@ Matt's skills and graphify are pinned dependencies (`bootstrap/lib/common.sh`).
 ## D15. Kit file cap raised from 35 to 36 for WALKTHROUGH.md
 People couldn't see how a ticket gets from an idea to READY without piecing together
 the skill and a fixture. A worked story is cheaper than everyone working it out alone.
+
+## D16. Trackers are adapters; the gate only ever reads ticket files
+`TRACKER: github` keeps every check unchanged. `ticket.sh pull` renders issues into
+the same `issues/NN-*.md` format, so `ready-check.sh`, cold-read hashes, `frontier` and
+Ralph don't know which tracker they're on. Adding GitLab (or Linear) means one new
+backend in `ticket.sh`, and nothing else.
+- **Drafts first.** Tickets are written locally and pushed only after the person approves
+  the breakdown. Authoring is identical everywhere, and nothing half-baked lands on the
+  board.
+- **Claims are comments.** GitHub assignment isn't atomic, but comment ids only go up, so
+  "earliest `claim:` since the owner's last `release:`" is a race-free lock.
+- **Blockers live in the body.** They're written as a `Blocked by: #n` line in the issue
+  body: one API call reads them, and older `gh` versions still work. Native GitHub
+  dependencies are also set, for the UI.
+- **The gate fails closed without network.** `--offline` checks the last pulled copy.
