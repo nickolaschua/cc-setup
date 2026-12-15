@@ -27,7 +27,7 @@ out="$(run install.sh --apply --yes)"
   && [ -f "$T/.claude/hooks/agentic-kit/build-gate.sh" ] && [ -f "$T/.claude/agentic-kit/templates/spec.md" ] && pass "apply installs skills, agents, scripts, hooks, templates" || bad "apply incomplete"
 grep -q 'agentic kit' "$T/.claude/CLAUDE.md" && ls "$T/.claude/backups/"agentic-kit-*/CLAUDE.md >/dev/null 2>&1 && pass "--yes replaces CLAUDE.md and keeps a backup" || bad "CLAUDE.md replace/backup"
 grep -q 'echo mine' "$T/.claude/settings.json" && grep -q '"model": "opus"' "$T/.claude/settings.json" && pass "settings.json merge keeps the user's own settings and hooks" || bad "merge clobbered settings"
-grep -q 'build-gate.sh' "$T/.claude/settings.json" && grep -q 'Workflow|Agent' "$T/.claude/settings.json" && pass "kit hooks registered" || bad "hooks not registered"
+grep -q 'build-gate.sh' "$T/.claude/settings.json" && grep -q 'Workflow|Agent' "$T/.claude/settings.json" && grep -q 'Edit|Write|MultiEdit' "$T/.claude/settings.json" && pass "kit hooks registered (guard on Bash and on edits)" || bad "hooks not registered"
 run install.sh --apply --yes >/dev/null
 [ "$(grep -c 'build-gate.sh' "$T/.claude/settings.json")" = 1 ] && pass "re-install is idempotent (no duplicate hooks)" || bad "duplicate hooks after re-install"
 
@@ -49,7 +49,7 @@ crun() { HOME="$C" CLAUDE_DIR="$C/.claude" CODEX_HOME="$C/.codex" SKIP_DEPS=1 ba
 printf '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"echo mine"}]}]}}\n' > "$C/.codex/hooks.json"
 out="$(crun install.sh --apply --yes --agent codex)"
 H="$C/.codex/hooks.json"
-grep -q 'build-gate.sh' "$H" && grep -q 'Agent|spawn_agent' "$H" && grep -q 'dangerous-command-guard.sh' "$H" && grep -q 'echo mine' "$H" \
+grep -q 'build-gate.sh' "$H" && grep -q 'Agent|spawn_agent' "$H" && grep -q 'apply_patch|Edit|Write' "$H" && grep -q 'dangerous-command-guard.sh' "$H" && grep -q 'echo mine' "$H" \
   && pass "codex: kit hooks merged into ~/.codex/hooks.json, user hooks kept" || bad "codex hooks.json: $(cat "$H")"
 echo "$out" | grep -q "/hooks" && pass "codex: install says to trust the hooks with /hooks" || bad "codex: no /hooks trust hint"
 [ -f "$C/.claude/scripts/ready-check.sh" ] && [ -f "$C/.claude/hooks/agentic-kit/build-gate.sh" ] && pass "codex: scripts and hook scripts installed in the kit home" || bad "codex: kit home"

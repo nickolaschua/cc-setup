@@ -40,7 +40,7 @@ implement lead 01 "impl-a (lead)" && pass "local: implementer claims, finishes a
 out="$(tk "$W/bob" claim due-dates 01)"; [ $? -eq 1 ] && echo "$out" | grep -q "already claimed by 'impl-a (lead)'" \
   && pass "local: a second run can't take a claimed ticket" || bad "local: second run took 01: $out"
 git -C "$W/lead" worktree add -q --detach "$W/stale" integ; git -C "$W/stale" checkout -q integ~1 2>/dev/null
-out="$(tk "$W/stale" done due-dates 01 --as intruder)"; [ $? -eq 1 ] && echo "$out" | grep -q "owned by 'impl-a (lead)'" \
+out="$(tk "$W/stale" done due-dates 01 --as intruder --note "x: y")"; [ $? -eq 1 ] && echo "$out" | grep -q "owned by 'impl-a (lead)'" \
   && pass "local: done checks the owner on origin, not the worktree's stale copy" || bad "local: intruder closed 01: $out"
 tk "$W/lead" frontier due-dates | grep -q '^02' && pass "local: frontier on integ opens 02 once 01 is merged" || bad "local: frontier on integ"
 implement lead 02 "impl-b (lead)" && pass "local: 02 is claimable while 01's done is only on integ" || bad "local: implementer 02"
@@ -109,6 +109,13 @@ grep -q '^# Theirs' "$K/AGENTS.md" && ! grep -q 'CLAUDE.md' "$K/AGENTS.md" && ec
   && pass "kit-init leaves an existing AGENTS.md alone and says what to add" || bad "kit-init AGENTS.md overwrite: $out"
 K="$W/init-claude"; git init -q -b main "$K"; cfg "$K" lead; init "$K" >/dev/null
 [ ! -f "$K/AGENTS.md" ] && pass "kit-init without --agent writes no AGENTS.md" || bad "kit-init wrote AGENTS.md by default"
+
+K="$W/init-claude"   # commit-msg hook: warns when a ticket's commit isn't {type}(<slug>-<NN>): ...
+mkdir -p "$K/.scratch/dd/evidence"; echo "- ok" > "$K/.scratch/dd/evidence/01.md"; git -C "$K" add -A
+out="$(git -C "$K" commit -qm "stuff" 2>&1)"; rc=$?
+[ $rc -eq 0 ] && echo "$out" | grep -q "dd-01" && echo "$out" | grep -q "fix:" && pass "commit-msg hook warns (never blocks) on an unformatted ticket commit" || bad "commit-msg warn: rc=$rc $out"
+echo "- more" >> "$K/.scratch/dd/evidence/01.md"; git -C "$K" add -A
+out="$(git -C "$K" commit -qm "feat(dd-01): set a due date" 2>&1)"; ! echo "$out" | grep -q 'commit-msg' && pass "commit-msg hook is silent on {type}(<slug>-<NN>): ..." || bad "commit-msg false warning: $out"
 
 rm -rf "$W" 2>/dev/null
 exit $STATUS

@@ -38,7 +38,7 @@ with blockers first. Show the person the breakdown and wait for their approval.
   before any other work. If it's refused, the ticket is taken or blocked: pick another
   from the frontier. Never edit `Owner:` or `Status:` by hand.
 - **Finish:** `ticket.sh done <slug> <NN> --as "<same name>" --note "<command>: <key output>"`.
-[local]  `done` marks the ticket file in your worktree; commit it with the work. The commit says `{type}(<slug>-<NN>): <title>`.
+[local]  `done` marks the ticket file and writes `.scratch/<slug>/evidence/<NN>.md` in your worktree; commit both with the work. The commit says `{type}(<slug>-<NN>): <title>`.
 [github]  `done` closes the issue. The commit or PR says `Refs #<NN>`.
 - **Can't finish:** `ticket.sh block <slug> <NN> --as "<same name>" --note "<why>"`, and
   stop. Hit anything on the stop list in `HOW_WE_WORK.md`: block, don't guess.

@@ -57,4 +57,29 @@ echo "Old notes: \`src/contracts/todo.ts\` <!-- docs-check: ignore -->" > "$R/do
 out="$(run --files docs/notes.md --no-update)"; [ $? -eq 0 ] && pass "'docs-check: ignore' skips a line" || bad "ignore marker: $out"
 out="$(run --files docs/adr/0001-lists.md --quiet --no-update)"; [ -z "$(echo "$out" | grep "^WARN")" ] && pass "--quiet shows FAILs only" || bad "quiet showed warnings"
 rm -rf "$R"
+# --- --diff <base>: the change itself can't weaken tests, add deps silently, or use banned APIs
+D="$(mktemp -d)"; git -C "$D" init -q -b main; git -C "$D" config user.name t; git -C "$D" config user.email t@t; git -C "$D" config core.autocrlf false
+mkdir -p "$D/src" "$D/tests"
+printf '# App\n\n## Banned\n- `moment\\(` => use `src/dates.ts` (date-fns wrappers) instead\n- `console\\.log` => use `src/log.ts`\n' > "$D/CLAUDE.md"
+printf 'test("a", () => {});\n' > "$D/tests/a.test.ts"; printf 'test("b", () => {});\n' > "$D/tests/b.test.ts"
+printf '{}\n' > "$D/package-lock.json"; printf 'export const x = 1;\n' > "$D/src/app.ts"
+git -C "$D" add -A; git -C "$D" commit -qm base; BASE="$(git -C "$D" rev-parse HEAD)"
+dd() { (cd "$D" && bash "$DC" --diff "$BASE" 2>&1); }
+out="$(dd)"; [ $? -eq 0 ] && pass "--diff: no changes, no complaints" || bad "--diff clean: $out"
+git -C "$D" rm -q tests/b.test.ts
+out="$(dd)"; [ $? -eq 1 ] && echo "$out" | grep -q 'tests/b.test.ts' && echo "$out" | grep -q 'fix:' && pass "--diff: a deleted test file FAILs, with a fix" || bad "--diff deleted test: $out"
+git -C "$D" checkout -q HEAD -- tests/b.test.ts
+printf 'test.skip("a", () => {});\n' > "$D/tests/a.test.ts"
+out="$(dd)"; [ $? -eq 1 ] && echo "$out" | grep -q 'skip' && pass "--diff: an added skip marker FAILs" || bad "--diff skip: $out"
+git -C "$D" checkout -q -- tests/a.test.ts
+printf '{"lockfileVersion": 3}\n' > "$D/package-lock.json"
+out="$(dd)"; [ $? -eq 1 ] && echo "$out" | grep -q 'package-lock.json' && echo "$out" | grep -q 'dep:' && pass "--diff: a lockfile change without a dep: reason FAILs" || bad "--diff dep: $out"
+mkdir -p "$D/.scratch/x"; printf -- '- dep: date-fns, because moment is deprecated\n' > "$D/.scratch/x/progress.md"
+out="$(dd)"; [ $? -eq 0 ] && pass "--diff: a dep: line in the change records the reason" || bad "--diff dep reason: $out"
+printf 'import m from "moment";\nexport const d = moment(1);\nconsole.log(d); // kit-allow: debug build only, remove by 2027-01\n' > "$D/src/app.ts"
+out="$(dd)"; [ $? -eq 1 ] && echo "$out" | grep -q 'src/app.ts:2' && echo "$out" | grep -q 'use `src/dates.ts`' && ! echo "$out" | grep -q 'src/app.ts:3' \
+  && pass "--diff: a banned API FAILs naming the replacement; kit-allow exempts a line" || bad "--diff banned: $out"
+git -C "$D" add -A; git -C "$D" commit -qm "more"; out="$(dd)"
+echo "$out" | grep -q 'src/app.ts:2' && pass "--diff: committed changes since <base> count too" || bad "--diff committed: $out"
+rm -rf "$D"
 exit $STATUS

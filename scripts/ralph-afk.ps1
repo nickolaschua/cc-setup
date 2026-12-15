@@ -159,6 +159,7 @@ End your output with EXACTLY ONE final line, nothing after it:
 RALPH_STATUS: CONTINUE | RALPH_STATUS: COMPLETE | RALPH_STATUS: BLOCKED
 '@
 
+$env:AGENTIC_KIT_AFK = '1'   # the guard blocks (not just warns) no-touch edits: nobody is there to ask
 $deadline = (Get-Date).AddHours($MaxHours)
 $iter = 1
 $consecFail = 0

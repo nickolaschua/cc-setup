@@ -13,6 +13,8 @@
 #  - --tracker github: TRACKER line, checks the gh CLI, gitignores the pulled ticket copies.
 #  - docs/agents/issue-tracker.md and domain.md, only if missing: Matt Pocock's skills
 #    (/to-tickets, /implement-spec) read them, so his skills claim and close through ticket.sh.
+#  - a commit-msg git hook that WARNS when a commit touching .scratch/<slug>/issues or
+#    evidence isn't '{type}(<slug>-<NN>): <title>'. Never blocks; skipped if core.hooksPath is set.
 #  - --agent codex|both: AGENTS.md (Codex's instructions file), only if missing. It points at
 #    CLAUDE.md, so the repo's rules live in one file for every agent.
 set -u
@@ -23,9 +25,9 @@ while [ $# -gt 0 ]; do
     --agent) AGENT="${2:-claude}"; shift ;;
     *) echo "usage: kit-init.sh [--team <lead>] [--gate lite|full] [--tracker local|github] [--agent claude|codex|both]" >&2; exit 2 ;; esac; shift
 done
-case "$AGENT" in claude|codex|both) ;; *) echo "kit-init: --agent must be claude, codex or both" >&2; exit 2 ;; esac
-case "$TRACKER" in local|github) ;; *) echo "kit-init: --tracker must be local or github (gitlab is planned)" >&2; exit 2 ;; esac
-ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "kit-init: run this inside a git repo" >&2; exit 2; }
+case "$AGENT" in claude|codex|both) ;; *) echo "kit-init: unknown --agent. fix: use --agent claude, codex or both" >&2; exit 2 ;; esac
+case "$TRACKER" in local|github) ;; *) echo "kit-init: unknown --tracker. fix: use --tracker local or github (gitlab is planned)" >&2; exit 2 ;; esac
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "kit-init: not in a git repo. fix: git init (or cd into the repo), then re-run" >&2; exit 2; }
 cd "$ROOT"
 say() { printf '%s\n' "$*"; }
 
@@ -94,6 +96,25 @@ MD
     say "ok    wrote AGENTS.md (points Codex at CLAUDE.md)"
   elif grep -q 'CLAUDE.md' AGENTS.md; then say "ok    AGENTS.md already points at CLAUDE.md"
   else say "note  AGENTS.md exists (kept); add this so Codex reads the same rules:"; printf '%s\n' "$AGENTS_POINTER" | sed 's/^/        /'; fi
+fi
+
+HOOKS="$(git rev-parse --git-path hooks)"; CM="$HOOKS/commit-msg"
+if [ -n "$(git config core.hooksPath)" ]; then say "note  core.hooksPath is set, so no commit-msg hook; add the ticket-format check to your hook manager yourself"
+elif [ -f "$CM" ] && ! grep -q 'agentic-kit' "$CM"; then say "note  .git/hooks/commit-msg exists (kept); the kit's ticket-format warning isn't installed"
+else
+  mkdir -p "$HOOKS"
+  cat > "$CM" <<'HOOK'
+#!/usr/bin/env bash
+# agentic-kit commit-msg: warns (never blocks) when a ticket's commit isn't {type}(<slug>-<NN>): <title>.
+first="$(head -1 "$1")"
+for t in $(git diff --cached --name-only | sed -nE 's#^\.scratch/([^/]+)/(issues|evidence)/0*([0-9]+)[-.].*#\1-\3#p' | sort -u); do
+  slug="${t%-*}"; nn="${t##*-}"; id="$slug-$(printf '%02d' "$nn")"
+  printf '%s' "$first" | grep -qE "^[a-z]+\($slug-0*$nn\): " && continue
+  echo "commit-msg: warning: this commit touches ticket $id but its message isn't '{type}($id): <title>'. fix: git commit --amend -m \"feat($id): ...\"" >&2
+done
+exit 0
+HOOK
+  chmod +x "$CM"; say "ok    commit-msg hook: warns when a ticket's commit isn't {type}(<slug>-<NN>): <title>"
 fi
 
 touch .gitignore

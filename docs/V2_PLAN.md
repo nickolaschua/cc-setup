@@ -347,12 +347,12 @@ first. Real-use evidence would sharpen this, but the person chose to do it now.
   starting.
 - `bash tests/run-all.sh` must pass, and CI must pass on Linux, macOS and Windows.
   New behaviour needs a test.
-- Kit size caps are enforced by `tests/test-kit-size.sh` (38 files now). Raising one
+- Kit size caps are enforced by `tests/test-kit-size.sh` (37 files now). Raising one
   needs a D-entry saying why. Prefer extending an existing file.
 - Commits end with the Co-Authored-By line. Work on a branch. Never push to `main`,
   merge or tag without the person's explicit OK.
 
-## Handoff (2026-12-15): A and B done, C not started
+## Handoff (2026-12-15): A, B and C done
 
 Branch `tracker-github`, pushed, not merged. Read the "Next work" section above first.
 
@@ -421,11 +421,24 @@ hook-trust` on `exec`, git commits under `workspace-write`, Codex's limit messag
 spec, and check that `~/.claude/logs/agentic-kit.log` shows a BLOCK.
 **Not done:** Matt's skills under Codex (they're installed only as a Claude plugin).
 
-### C. Lauren pass: not started
-Plan as in "Next work". The findings list needs the person's approval before any change.
+### C. Lauren pass: done (D20)
+Sources: her pstack (`cursor/plugins/pstack` 0.15.51; `/correct`, `/no-prose`, principle
+skills). She has no blog, X refused the fetch, and no talk transcript was found. The person
+approved all nine findings. D20 lists the changes:
+1. errors name their fix (a test);
+2. duplicate prose cut;
+3. `done --note` required;
+4. `docs-check --diff`: deleted or skipped tests, unexplained deps;
+5. a commit-msg hook;
+6. the guard watches no-touch zones (blocks in Ralph runs);
+7. `## Banned` APIs;
+8. a Stop-hook size warning;
+9. the `.pyc` untracked (cap back to 37).
+
+**Left:** her `/correct` loop (needs real mistakes) and prose ablation (needs paid runs).
 
 ### Watch out for
 - HOW_WE_WORK is at its 170-line cap, so B and C will need to trim or move text.
-- The file cap is now 38. Prefer extending files (V2_PLAN and tests/ don't count).
+- The file cap is back to 37 (D20). Prefer extending files (V2_PLAN and tests/ don't count).
 - `refs/tickets/*` lock refs stay after `done`. They're harmless, and
   `git update-ref -d` removes one.

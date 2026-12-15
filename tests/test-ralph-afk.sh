@@ -42,7 +42,7 @@ bash "$L" --project "$T" --claude "$T/claude" --skip-guard-check >/dev/null 2>&1
 # Codex: the same loop through 'codex exec' (prompt on stdin), against a stub.
 cat > "$T/codex" <<EOF
 #!/usr/bin/env bash
-echo "\$*" >> "$T/codex-args"; cat > "$T/codex-stdin"
+echo "\$*" >> "$T/codex-args"; cat > "$T/codex-stdin"; echo "afk=\$AGENTIC_KIT_AFK" > "$T/codex-env"
 if [ ! -f "$T/calls" ]; then touch "$T/calls"; echo "You've hit your usage limit. resetsAt: \$(( \$(date +%s) + 2 ))"; exit 1; fi
 echo "RALPH_STATUS: COMPLETE"
 EOF
@@ -50,7 +50,7 @@ chmod +x "$T/codex"; printf 'codex\ncodex-*\n' >> "$T/.git/info/exclude"; rm -f 
 bash "$L" --project "$T" --slug demo --agent codex --cli "$T/codex" --ready-check "$T/ready-ok.sh" --skip-guard-check --grace 1 --max-iterations 3 >/dev/null 2>&1; rc=$?
 [ $rc -eq 0 ] && grep -q "LIMIT HIT" "$T/.scratch/demo/ralph.log" && pass "codex: limit, rerun, COMPLETE" || bad "codex integration exit $rc"
 head -1 "$T/codex-args" | grep -q '^exec ' && head -1 "$T/codex-args" | grep -q -- '--sandbox workspace-write' && head -1 "$T/codex-args" | grep -qE ' -$' \
-  && grep -q 'RALPH_STATUS' "$T/codex-stdin" && pass "codex: runs 'codex exec --sandbox workspace-write -' with the prompt on stdin" || bad "codex args: $(head -1 "$T/codex-args")"
+  && grep -q 'RALPH_STATUS' "$T/codex-stdin" && grep -q 'afk=1' "$T/codex-env" && pass "codex: runs 'codex exec --sandbox workspace-write -' with the prompt on stdin, AGENTIC_KIT_AFK=1" || bad "codex args: $(head -1 "$T/codex-args")"
 out="$(HOME="$T" CODEX_HOME="$T/nocodex" bash "$L" --project "$T" --slug demo --agent codex --cli "$T/codex" --ready-check "$T/ready-ok.sh" 2>&1)"
 [ $? -eq 2 ] && echo "$out" | grep -q "hooks.json" && pass "codex: refuses to run unattended without the guard in ~/.codex/hooks.json" || bad "codex guard preflight: $out"
 rm -rf "$T"

@@ -47,11 +47,11 @@ while [ $# -gt 0 ]; do
     --probe-minutes) PROBE="$2"; shift ;; --claude|--cli) CLAUDE="$2"; shift ;;
     --agent) AGENT="$2"; shift ;; --codex-sandbox) SANDBOX="$2"; shift ;;
     --ready-check) READY="$2"; shift ;; --skip-guard-check) SKIPGUARD=1 ;;
-    *) echo "unknown option: $1" >&2; exit 2 ;;
+    *) echo "unknown option: $1. fix: see the usage at the top of ralph-afk.sh" >&2; exit 2 ;;
   esac; shift
 done
 
-case "$AGENT" in claude|codex) ;; *) echo "--agent must be claude or codex" >&2; exit 2 ;; esac
+case "$AGENT" in claude|codex) ;; *) echo "unknown --agent. fix: use --agent claude or codex" >&2; exit 2 ;; esac
 CLAUDE="${CLAUDE:-$AGENT}"
 # run_agent <prompt> [probe]: one headless run of the chosen agent; output on stdout.
 run_agent() {
@@ -89,6 +89,7 @@ If this is the final iteration, or the frontier is empty, write the handoff.
 End your output with EXACTLY ONE final line, nothing after it:
 RALPH_STATUS: CONTINUE | RALPH_STATUS: COMPLETE | RALPH_STATUS: BLOCKED'
 
+export AGENTIC_KIT_AFK=1   # the guard blocks (not just warns) no-touch edits: nobody is there to ask
 deadline=$(( $(date +%s) + ${HOURS%.*} * 3600 ))
 iter=1; consec=0
 say "RUN START agent=$AGENT project=$(pwd) slug=$SLUG maxIterations=$MAXI maxTurns=$TURNS maxHours=$HOURS"

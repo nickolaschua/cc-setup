@@ -3,6 +3,11 @@
 # Deterministic, no LLM. Run it in CI, at review, and (on context.md) in ready-check.
 #
 #   docs-check.sh [--files <f>...] [--quiet] [--no-update]
+#   docs-check.sh --diff <base>     check the change since <base> instead (CI, the verifier):
+#     FAIL a deleted test file; an added skip/only marker in a test; a lockfile or
+#     requirements change with no 'dep: <why>' line added in the change (or a commit
+#     message since <base>); an added line matching a pattern under '## Banned' in the
+#     project CLAUDE.md ('- `regex` => use X instead'). 'kit-allow: <reason>' on a line exempts it.
 #
 # In `backticks`, a doc can point at code three ways:
 #   src/todo.ts::TodoService::list   a qualified  -> the file must exist and graphify's code
@@ -22,17 +27,73 @@
 # doesn't exist yet), CHANGELOGs, fixtures/ and testdata/ folders.
 # The graph is rebuilt first if it was built from an older commit (code-only, free).
 set -u
-FILES=(); QUIET=0; UPDATE=1
+FILES=(); QUIET=0; UPDATE=1; DIFF=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --files) shift; while [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; do FILES+=("$1"); shift; done; continue ;;
-    --quiet) QUIET=1 ;; --no-update) UPDATE=0 ;;
-    *) echo "usage: docs-check.sh [--files <f>...] [--quiet] [--no-update]" >&2; exit 2 ;;
+    --quiet) QUIET=1 ;; --no-update) UPDATE=0 ;; --diff) DIFF="${2:-}"; shift ;;
+    *) echo "usage: docs-check.sh [--files <f>...] [--quiet] [--no-update] | --diff <base>" >&2; exit 2 ;;
   esac; shift
 done
-ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "docs-check: run inside a git repo" >&2; exit 2; }
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "docs-check: not in a git repo. fix: cd into the repo, then re-run" >&2; exit 2; }
 cd "$ROOT"
 py() { if python3 -c '' >/dev/null 2>&1; then python3 "$@"; else python "$@"; fi; }
+
+if [ -n "$DIFF" ]; then
+  git rev-parse -q --verify "$DIFF^{commit}" >/dev/null || { echo "docs-check: unknown base '$DIFF'. fix: pass a commit or branch, e.g. --diff origin/main" >&2; exit 2; }
+  py - "$DIFF" <<'PY'
+import os, re, subprocess, sys
+base = sys.argv[1]
+git = lambda *a: subprocess.run(["git", "-c", "core.quotepath=off", *a], capture_output=True, text=True, encoding="utf-8").stdout
+TEST = re.compile(r"(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]*\.py$|_test\.(py|go|rb)$|\.(test|spec)\.[jt]sx?$|Test\.(java|kt|cs)$")
+SKIP = re.compile(r"\.(skip|only)\(|\b(xit|xdescribe|xtest|fit|fdescribe)\(|@pytest\.mark\.(skip|xfail)|pytest\.skip\(|\bt\.Skip(Now)?\(|@(Disabled|Ignore)\b|\.todo\(")
+LOCK = re.compile(r"(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|poetry\.lock|uv\.lock|Pipfile\.lock|requirements[^/]*\.txt|Cargo\.lock|Gemfile\.lock|composer\.lock|go\.sum|go\.mod)$")
+fails = []
+def fail(where, msg, fix): fails.append(f"FAIL  {where} {msg}\n      fix: {fix}")
+
+# Added lines per file: tracked changes since base, plus untracked files (all added).
+added, cur = {}, None
+for l in git("diff", "-U0", "--no-color", base).splitlines():
+    if l.startswith("+++ "): cur = l[6:] if l.startswith("+++ b/") else None; added.setdefault(cur, []) if cur else None; n = 0
+    elif l.startswith("@@") and cur: n = int(re.search(r"\+(\d+)", l).group(1))
+    elif l.startswith("+") and cur: added[cur].append((n, l[1:])); n += 1
+for f in git("ls-files", "--others", "--exclude-standard").splitlines():
+    try: added[f] = list(enumerate(open(f, encoding="utf-8").read().splitlines(), 1))
+    except (OSError, UnicodeDecodeError): added[f] = []
+deleted = [l.split("\t", 1)[1] for l in git("diff", "--name-status", "--no-renames", base).splitlines() if l.startswith("D\t")]
+
+for f in deleted:
+    if TEST.search(f): fail(f, "test file deleted", "keep the test (fix the code instead); if it's truly obsolete, a human approves its removal in review")
+for f, lines in added.items():
+    if TEST.search(f):
+        for n, t in lines:
+            if SKIP.search(t) and "kit-allow:" not in t: fail(f"{f}:{n}", f"adds a skip/only marker: {t.strip()[:80]}", "make the test pass instead of skipping it")
+
+reason = any(re.search(r"\bdep:", t) for f, ls in added.items() if f.endswith(".md") for _, t in ls) \
+    or re.search(r"\bdep:", git("log", "--format=%B", f"{base}..HEAD"))
+for f in added:
+    if LOCK.search(f) and not reason:
+        fail(f, "changes dependencies with no recorded reason", "add a 'dep: <name>, because <why>' line to .scratch/<slug>/progress.md (or the commit message)")
+
+banned, sec = [], False
+for l in (open("CLAUDE.md", encoding="utf-8").read().splitlines() if os.path.exists("CLAUDE.md") else []):
+    if l.startswith("## "): sec = l.strip().lower() == "## banned"; continue
+    if sec and "=>" in l and not l.lstrip().startswith("<!--"):
+        pat, use = l.lstrip("-* ").split("=>", 1)
+        try: banned.append((re.compile(pat.strip().strip("`")), use.strip()))
+        except re.error as e: fail("CLAUDE.md", f"bad '## Banned' pattern {pat.strip()}: {e}", "fix the regex")
+for f, lines in added.items():
+    if f.endswith(".md"): continue
+    for n, t in lines:
+        for rx, use in banned:
+            if rx.search(t) and "kit-allow:" not in t:
+                fail(f"{f}:{n}", f"uses a banned API ({rx.pattern})", f"{use} (or add 'kit-allow: <reason, expiry>' on the line, approved in review)")
+print("\n".join(fails))
+print(f"docs-check --diff {base[:12]}: {len(added)} changed file(s), {len(fails)} FAIL")
+sys.exit(1 if fails else 0)
+PY
+  exit $?
+fi
 G=""; command -v graphify >/dev/null 2>&1 && G="graphify"
 [ -z "$G" ] && py -m graphify --version >/dev/null 2>&1 && G="py -m graphify"
 

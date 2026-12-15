@@ -82,12 +82,16 @@ in the prompt. It's logged, and in team mode only alice can do it.
 | Rule | Enforced by |
 |---|---|
 | Big builds need READY | `build-gate` hook (Workflow, `ralph`, worktree agents; Codex: `worker`/`ralph` spawns) + both Ralph launchers |
-| Small vs big | the agent's judgement (global CLAUDE.md). A big job done by a single agent isn't hook-gated |
+| Small vs big | the agent's judgement, plus a Stop-hook warning when a branch's diff passes 10 files or 400 lines with no READY spec (never blocks) |
 | One owner per ticket | `ticket.sh` (git push race, a git ref lock with no remote, or earliest claim comment on GitHub) |
 | Matt's skills use `ticket.sh` | the tracker doc `kit-init` writes (docs/agents/issue-tracker.md); a model following it, not a hook |
 | Lead-only overrides, contracts first | `build-gate` + `ready-check.sh` |
 | Hotspot files | CODEOWNERS + branch protection (turn it on in GitHub) |
+| Tests not deleted or skipped, deps have a reason, no banned APIs | `docs-check.sh --diff <base>` (CI, the verifier) |
 | Tests not weakened, writer doesn't grade itself | `verifier` agent + human review |
+| Done has evidence | `ticket.sh done` refuses without `--note "<command>: <output>"` |
+| No-touch zones | the guard hook: warns on edits there, blocks them in Ralph runs |
+| Commit format `{type}(<slug>-<NN>): …` | a `commit-msg` hook from `kit-init` (warns) |
 | Docs and `context.md` match the code | `docs-check.sh` (in ready-check, the verifier, `doctor`, CI) |
 
 `/implement-spec` puts implementers in worktrees, so its runs are normally gated. Its

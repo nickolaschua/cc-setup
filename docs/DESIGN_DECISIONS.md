@@ -151,3 +151,42 @@ and `kit-init --agent codex` writes an AGENTS.md that points at it. No new kit f
   - `commandWindows` pointing at Git Bash.
 - **Not done:** Matt Pocock's skills for Codex. His repo ships Codex metadata, but the
   kit installs them only as a Claude plugin.
+
+## D20. The Lauren pass: checks instead of prose (cap 38 -> 37)
+Audited against Lauren Tan's pstack (`cursor/plugins/pstack`, 0.15.51, her `/correct`,
+`/no-prose` and principle skills). Her rule: fix a repeat mistake in the repo, not in
+prose. Order: architecture, types, a check whose error names the fix, a test, docs last.
+Delete prose that duplicates a check. Every rule has an enforcer.
+- **Every error names its fix, by test.** `test-error-messages.sh` fails any stderr message
+  in `scripts/` or `hooks/` without `fix:` (or `usage`/`note:`). D3 promised it; now it's checked.
+- **Prose next to a check is cut.** The readiness-gate skill and HOW_WE_WORK no longer
+  restate ticket fields or the cold-read table. `ready-check` names what's missing. The
+  verifier's skip-marker list became `docs-check --diff`.
+- **Done needs evidence.** `ticket.sh done` refuses without `--note`; `block` refuses
+  without a reason. Local evidence goes to `.scratch/<slug>/evidence/<NN>.md`, one file per
+  ticket, so parallel implementers can't conflict and cold-read hashes stay valid (D4).
+- **`docs-check --diff <base>`** FAILs:
+  - a deleted test file;
+  - an added skip/only marker;
+  - a lockfile or requirements change with no `dep:` reason in the change;
+  - an added line matching the project CLAUDE.md's `## Banned` patterns. The message names
+    the replacement. `kit-allow: <reason, expiry>` exempts one line, approved in review.
+
+  It lives in `docs-check`, not a new script: it's the same job (claims checked against
+  the repo), and the cap stays put.
+- **Warn, don't block, where judgment remains.**
+  - A `commit-msg` hook warns on a ticket commit without `{type}(<slug>-<NN>):`.
+  - The Stop hook warns once when a branch's diff passes 10 files or 400 lines with no
+    READY spec. It's now synchronous, so the warning shows.
+  - The guard warns on edits in `## No-touch zones` paths, and **blocks** them when
+    `AGENTIC_KIT_AFK=1` (the Ralph launchers set it): no one is there to ask. It covers
+    Claude's Edit/Write and Codex's `apply_patch`.
+- **Hygiene:** a tracked `__pycache__/*.pyc` was counted as a kit file. It's untracked and
+  gitignored, and the cap returns to 37.
+- **Not adopted (yet):**
+  - Her `/correct` loop, which turns a mistake into a check after it happens twice: it
+    needs real-use mistakes to start from.
+  - Ablation testing of prose: it needs paid model runs.
+  - Her "no planning": the gate is deliberate (D2).
+- **Unverified:** whether `AGENTIC_KIT_AFK` reaches hook processes under Codex. It does
+  under Claude Code, because hooks inherit the CLI's environment.

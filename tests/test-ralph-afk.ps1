@@ -66,6 +66,7 @@ $cstub = Join-Path $tmp 'codex-stub.ps1'
 @"
 Set-Content (Join-Path '$tmp' 'codex-args.txt') (`$args -join ' ')
 Set-Content (Join-Path '$tmp' 'codex-stdin.txt') ((@(`$input) -join "``n"))
+Set-Content (Join-Path '$tmp' 'codex-env.txt') "afk=`$env:AGENTIC_KIT_AFK"
 `$cnt = Join-Path '$tmp' 'calls.txt'
 if (-not (Test-Path `$cnt)) { Set-Content `$cnt '1'; Write-Output "You've hit your usage limit. resetsAt: $resetEpoch"; exit 1 }
 Write-Output 'RALPH_STATUS: COMPLETE'
@@ -76,6 +77,7 @@ Assert ($LASTEXITCODE -eq 0) 'codex: limit, rerun, exits 0 on COMPLETE'
 $cargs = Get-Content (Join-Path $tmp 'codex-args.txt') -Raw
 Assert ($cargs -match '^exec --sandbox workspace-write .*-\s*$') "codex: runs 'codex exec --sandbox workspace-write ... -'"
 Assert ((Get-Content (Join-Path $tmp 'codex-stdin.txt') -Raw) -match 'RALPH_STATUS') 'codex: the prompt goes on stdin'
+Assert ((Get-Content (Join-Path $tmp 'codex-env.txt') -Raw) -match 'afk=1') 'launcher sets AGENTIC_KIT_AFK=1 (the guard blocks no-touch edits)'
 $env:CODEX_HOME = Join-Path $tmp 'nocodex'
 & $scriptPath -ProjectDir $tmp -Slug demo -Agent codex -ReadyCheck $readyOk -ClaudeCmd $cstub | Out-Null
 Assert ($LASTEXITCODE -eq 2) 'codex: refuses without the guard in ~/.codex/hooks.json (exit 2)'

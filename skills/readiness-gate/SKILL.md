@@ -62,11 +62,7 @@ Follow Matt Pocock's `to-tickets` slicing rules:
 - For wide refactors, use expand → migrate → contract.
 
 Write `issues/NN-<name>.md` from `templates/ticket.md`, numbered with blockers first.
-Every ticket needs:
-- acceptance-criteria checkboxes
-- `**Blocked by:**`
-- `**Owner:** unclaimed`
-- **full only:** `**Mode:** AFK|HITL` and `**Risk:** low|high`
+`ready-check.sh` lists any field a ticket is missing for its level.
 
 Show the person the breakdown: titles, what blocks what, and what each delivers.
 Revise until they approve it. This is the one required human step.
@@ -78,14 +74,9 @@ those copies. From then on the issues are the source of truth: edit them on GitH
 the copies, and let `ticket.sh pull` (which `ready-check.sh` runs) refresh them.
 
 ## 6. Cold reads
-Spawn one `cold-reader` agent per ticket that needs one, at most 4 at a time.
-Pass each one only the ticket path.
-
-| Level | Tickets that need a passing cold read |
-|---|---|
-| lite | every `Risk: high` ticket, or the single riskiest one if none is marked high |
-| full, ≤5 tickets | every ticket |
-| full, >5 tickets | every high-risk ticket, and at least a third of all tickets (minimum 3) |
+Run `ready-check.sh <slug>`: it names each ticket that needs a passing cold read, and the
+minimum count. Spawn one `cold-reader` agent per named ticket (if it asks for a count,
+the riskiest first), at most 4 at a time. Pass each one only the ticket path.
 
 When a cold read comes back:
 - Compare its "What I would build" with what you meant.

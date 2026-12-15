@@ -30,8 +30,8 @@ Run the `readiness-gate` skill. It produces `.scratch/<slug>/`:
 | Spec | `spec.md` | problem, solution, out of scope, quality bar | + user stories, implementation and testing decisions |
 | Contracts (team) | commit on main | the lead commits API shapes, types, schema and stubs (~45 min) | same, plus an ADR |
 | Context | `context.md` | verified commands + code map | + glossary, no-touch zones, comprehension memo |
-| Tickets | `issues/NN-*.md` | criteria, Blocked by, Owner | + Mode (AFK/HITL), Risk (low/high) |
-| Cold read | `cold-read/NN.md` | riskiest ticket | every ticket (≤5), otherwise high-risk + a third |
+| Tickets | `issues/NN-*.md` | criteria, Blocked by, Owner | + Mode, Risk |
+| Cold read | `cold-read/NN.md` | riskiest ticket | more; `ready-check` names which |
 
 `bash ~/.claude/scripts/ready-check.sh <slug>` decides it deterministically; every FAIL names its fix.
 
@@ -88,7 +88,7 @@ Gate level: `gate:` in the spec, else `GATE_DEFAULT:` in the project CLAUDE.md (
     can't silently rot the docs.
   - In ADRs, the glossary and `context.md`, it also warns on bare code names.
   - It runs in `ready-check` (on `context.md`), at review (the verifier) and in
-    `doctor`. Add `bash ~/.claude/scripts/docs-check.sh` to CI.
+    `doctor`. In CI run `docs-check.sh` and `docs-check.sh --diff origin/main` (D20).
 - **No LLM-extracted facts in the shared graph.** Accuracy comes from parsing (code)
   and review (docs).
 

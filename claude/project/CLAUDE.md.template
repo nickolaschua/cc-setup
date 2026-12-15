@@ -42,5 +42,10 @@ Agents stop and ask before changing these:
 - Contracts: <path to shared API types / schema>
 - Generated code: <path>
 
+## Banned
+APIs this codebase has replaced. `docs-check.sh --diff <base>` FAILs a change that adds one,
+and its message names the replacement. Exempt one line with `kit-allow: <reason, expiry>`.
+<!-- - `moment\(` => use `src/dates.ts` instead -->
+
 ## Invariants
 - <Rules this codebase must keep, e.g. "all money is integer cents".>

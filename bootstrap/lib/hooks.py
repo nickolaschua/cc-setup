@@ -17,11 +17,13 @@ import json, os, re, sys
 def entries(hook_dir, flavor="claude"):
     cmd = lambda name: f'bash "{hook_dir}/{name}"'
     spawn = "Agent|spawn_agent" if flavor == "codex" else "Workflow|Agent"
+    edits = "apply_patch|Edit|Write" if flavor == "codex" else "Edit|Write|MultiEdit|NotebookEdit"
     out = [
         ("PreToolUse", "Bash", {"type": "command", "command": cmd("dangerous-command-guard.sh"), "timeout": 5}),
+        ("PreToolUse", edits, {"type": "command", "command": cmd("dangerous-command-guard.sh"), "timeout": 5}),
         ("PreToolUse", spawn, {"type": "command", "command": cmd("build-gate.sh"), "timeout": 30}),
         ("PreToolUse", spawn, {"type": "command", "command": cmd("spend-warn.sh"), "timeout": 10}),
-        ("Stop", None, {"type": "command", "command": cmd("session-log.sh"), "timeout": 5, "async": True}),
+        ("Stop", None, {"type": "command", "command": cmd("session-log.sh"), "timeout": 10}),
     ]
     win = os.environ.get("KIT_BASH_WINDOWS")
     if flavor == "codex" and win:
@@ -60,15 +62,15 @@ def main():
     cfg = load(path)
     hooks = cfg.setdefault("hooks", {})
     if action == "check":
-        have = {h.get("command") for groups in hooks.values() for g in groups for h in g.get("hooks", [])}
-        missing = [h["command"] for _, _, h in entries(hook_dir, flavor) if h["command"] not in have]
+        have = {(g.get("matcher"), h.get("command")) for groups in hooks.values() for g in groups for h in g.get("hooks", [])}
+        missing = [f'{m}: {h["command"]}' for _, m, h in entries(hook_dir, flavor) if (m, h["command"]) not in have]
         for m in missing:
             print("missing hook:", m)
         sys.exit(1 if missing else 0)
     if action == "add":
         for event, matcher, hook in entries(hook_dir, flavor):
             groups = hooks.setdefault(event, [])
-            if any(h.get("command") == hook["command"] for g in groups for h in g.get("hooks", [])):
+            if any(h.get("command") == hook["command"] for g in groups if g.get("matcher") == matcher for h in g.get("hooks", [])):
                 continue
             group = next((g for g in groups if g.get("matcher") == matcher), None)
             if group is None:

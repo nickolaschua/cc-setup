@@ -18,6 +18,20 @@ out=$(printf '{"tool_input":{"command":"git reset --hard HEAD~3"}}' | bash "$H/d
 out=$(printf '{"tool_input":{"command":"git status"}}' | bash "$H/dangerous-command-guard.sh"); rc=$?
 [ $rc -eq 0 ] && [ -z "$out" ] && pass "guard silent on benign command" || bad "guard false positive"
 
+# --- guard: no-touch zones from the project CLAUDE.md (warn interactively, block when AFK) ---
+Z="$(mktemp -d)"; git -C "$Z" init -q; printf '# App\n\n## No-touch zones\n- Contracts: `src/contracts/`\n- Generated code: `<path>`\n\n## Invariants\n- `src/free/`\n' > "$Z/CLAUDE.md"
+ng() { printf '%s' "$1" | CLAUDE_PROJECT_DIR="$Z" bash "$H/dangerous-command-guard.sh" 2>"$HOME/err"; }
+ZN="$(cd "$Z" && git rev-parse --show-toplevel)"
+out="$(ng "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"$ZN/src/contracts/todo.ts\",\"old_string\":\"a\"}}")"; rc=$?
+[ $rc -eq 0 ] && echo "$out" | grep -q "no-touch zone" && pass "guard warns on an edit in a no-touch zone" || bad "no-touch warn: rc=$rc $out"
+out="$(ng "{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"$ZN/src/free/a.ts\",\"content\":\"git reset --hard\"}}")"
+[ -z "$out" ] && pass "guard: edits elsewhere are silent (and file content isn't read as a command)" || bad "no-touch false positive: $out"
+AGENTIC_KIT_AFK=1 ng "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"$ZN/src/contracts/todo.ts\"}}" >/dev/null
+[ $? -eq 2 ] && grep -q "ticket.sh block" "$HOME/err" && pass "guard blocks a no-touch edit in an unattended run, naming the fix" || bad "no-touch afk block"
+AGENTIC_KIT_AFK=1 ng '{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Update File: src/contracts/todo.ts\n@@\n-a\n+b\n*** End Patch"}}' >/dev/null
+[ $? -eq 2 ] && pass "codex: guard reads apply_patch file headers" || bad "codex apply_patch no-touch"
+rm -rf "$Z"
+
 # --- build-gate ---
 R="$(mktemp -d)"
 git -C "$R" init -q -b main; git -C "$R" config core.autocrlf false
@@ -69,6 +83,20 @@ git -C "$R" config user.name Bob
 gate '{"tool_name":"Workflow","tool_input":{"script":"GATE_OVERRIDE: demo in 20 minutes, throwaway spike"}}'
 [ $? -eq 0 ] && pass "team mode: lead override allowed (name match ignores case)" || bad "team lead override"
 rm -rf "$R"
+
+# --- session-log (Stop): warns once when a branch's diff is big and no spec is READY ---
+B="$(mktemp -d)"; git -C "$B" init -q -b main; git -C "$B" config user.name t; git -C "$B" config user.email t@t
+echo x > "$B/a"; git -C "$B" add -A; git -C "$B" commit -qm init; git -C "$B" switch -qc feat
+sl() { (cd "$B" && printf '{"hook_event_name":"Stop"}' | CLAUDE_PROJECT_DIR="$B" bash "$H/session-log.sh" 2>/dev/null); }
+for i in 1 2 3; do echo "$i" > "$B/f$i"; done
+out="$(sl)"; [ -z "$out" ] && pass "session-log: a small diff is silent" || bad "small diff warned: $out"
+for i in $(seq 4 12); do echo "$i" > "$B/f$i"; done; git -C "$B" add -A; git -C "$B" commit -qm big
+out="$(sl)"; echo "$out" | grep -q '"systemMessage"' && echo "$out" | grep -q '12 files' && echo "$out" | grep -q 'readiness-gate' \
+  && pass "session-log: a big diff with no READY spec warns (12 files), naming the gate" || bad "big diff: $out"
+out="$(sl)"; [ -z "$out" ] && pass "session-log: warns once, not every turn" || bad "nagged: $out"
+mkdir -p "$B/.scratch/x"; touch "$B/.scratch/x/READY"; for i in $(seq 13 30); do echo "$i" > "$B/f$i"; done
+out="$(sl)"; [ -z "$out" ] && pass "session-log: silent when a spec is READY" || bad "warned despite READY: $out"
+rm -rf "$B"
 
 # --- spend-warn ---
 R="$(mktemp -d)"; git -C "$R" init -q; export CLAUDE_PROJECT_DIR="$R"

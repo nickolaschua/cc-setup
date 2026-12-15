@@ -3,7 +3,7 @@
 #
 #   ticket.sh claim    <slug> <NN> [--as <name>]   take a ticket (refuses owned or blocked ones)
 #   ticket.sh release  <slug> <NN> [--as <name>]   give it back (owner only)
-#   ticket.sh done     <slug> <NN> [--as <name>] [--note <text>]
+#   ticket.sh done     <slug> <NN> [--as <name>] --note "<command>: <key output>"   evidence required
 #   ticket.sh block    <slug> <NN> [--as <name>] --note <why>   park it for a human
 #   ticket.sh frontier <slug> [--as <name>] [--afk] startable tickets: not done, unowned (or yours), blockers done
 #   ticket.sh push     <slug>                       publish draft tickets to the tracker (github)
@@ -29,13 +29,16 @@ ME=""; NOTE=""; AFK=0; QUIET=0
 while [ $# -gt 0 ]; do
   case "$1" in --as) ME="${2:-}"; shift ;; --note) NOTE="${2:-}"; shift ;; --afk) AFK=1 ;; --quiet) QUIET=1 ;; *) usage ;; esac; shift
 done
-ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "ticket: not in a git repo" >&2; exit 2; }
+case "$CMD" in done|block) [ -n "$NOTE" ] || {
+  [ "$CMD" = done ] && echo "ticket: done needs its evidence. fix: add --note \"<command>: <key output>\" (the check you ran and what it printed)" >&2 \
+    || echo "ticket: block needs a reason. fix: add --note \"<why>\"" >&2; exit 2; } ;; esac
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "ticket: not in a git repo. fix: cd into the repo, then re-run" >&2; exit 2; }
 cd "$ROOT"
 ME="${ME:-$(git config user.name)}"
-[ -n "$ME" ] || { echo "ticket: set git user.name or pass --as <name>" >&2; exit 2; }
+[ -n "$ME" ] || { echo "ticket: no name to claim as. fix: git config user.name <you>, or pass --as <name>" >&2; exit 2; }
 TRACKER="$(grep -iE '^TRACKER:' CLAUDE.md 2>/dev/null | head -1 | sed -E 's/^[^:]+:[[:space:]]*//' | tr -d '\r ' | tr 'A-Z' 'a-z')"
 TRACKER="${TRACKER:-local}"
-case "$TRACKER" in local|github) ;; *) echo "ticket: unknown TRACKER '$TRACKER' in CLAUDE.md (local or github)" >&2; exit 2 ;; esac
+case "$TRACKER" in local|github) ;; *) echo "ticket: unknown TRACKER '$TRACKER' in CLAUDE.md. fix: set TRACKER: local or TRACKER: github" >&2; exit 2 ;; esac
 
 # The Python that actually runs (on Windows "python3" can be a Store stub).
 py() { if python3 -c '' >/dev/null 2>&1; then python3 "$@"; else python "$@"; fi; }
@@ -85,7 +88,7 @@ def gh(*args, check=True):
     try:
         p = subprocess.run(GH + list(args), capture_output=True, text=True, encoding="utf-8")
     except FileNotFoundError:
-        die("the gh CLI isn't installed (https://cli.github.com), or set TRACKER: local")
+        die("the gh CLI isn't installed. fix: install it from https://cli.github.com and run gh auth login, or set TRACKER: local")
     if check and p.returncode != 0:
         die(f"gh {' '.join(args[:2])} failed: {(p.stderr or p.stdout).strip()[:300]}\n"
             "      fix: check your network and 'gh auth status', or work offline with TRACKER: local")
@@ -148,7 +151,7 @@ if cmd == "pull":
 
 if cmd == "push":
     todo = drafts()
-    if not todo: die(f"no draft tickets in .scratch/{slug}/issues/ (nothing to push)")
+    if not todo: die(f"no draft tickets in .scratch/{slug}/issues/ (nothing to push). fix: write drafts from templates/ticket.md first")
     mapf = os.path.join(D, "pushed.json")
     mapping = json.load(open(mapf, encoding="utf-8")) if os.path.exists(mapf) else {}
     gh("label", "create", f"spec:{slug}", "--force", "--description", f"tickets for spec {slug}", check=False)
@@ -161,7 +164,7 @@ if cmd == "push":
         title = next((l[2:] for l in t.splitlines() if l.startswith("# ")), f)
         title = re.sub(r"^\d+:\s*", "", title)
         blockers = [f"#{mapping[r]}" if r in mapping else None for r in refs(field(t, "Blocked by"))]
-        if None in blockers: die(f"{f}: blocked by a ticket that isn't pushed yet; number tickets blockers-first")
+        if None in blockers: die(f"{f}: blocked by a ticket that isn't pushed yet; fix: number tickets blockers-first")
         body = "\n".join(l for l in t.splitlines()
                          if not l.startswith("# ") and not re.match(r"^\*\*(Owner|Status|Mode|Risk|Blocked by|Issue):\*\*", l, re.I))
         body = re.sub(r"\n{3,}", "\n\n", body).strip("\n")
@@ -187,34 +190,34 @@ if cmd == "push":
 all_issues = issues()
 byn = {str(i["number"]): i for i in all_issues}
 i = byn.get(nn.lstrip("0"))
-if not i: die(f"no issue #{nn} labelled spec:{slug} (run: ticket.sh pull {slug})")
+if not i: die(f"no issue #{nn} labelled spec:{slug} fix: ticket.sh pull {slug}, then check the number")
 o = owner_of(i)
 if cmd == "claim":
-    if closed(i): die(f"#{nn} is already done")
-    if o and o != me: die(f"ticket {nn} is already claimed by '{o}'. Pick another ticket on the frontier.")
+    if closed(i): die(f"#{nn} is already done. fix: pick another ticket with ticket.sh frontier {slug}")
+    if o and o != me: die(f"ticket {nn} is already claimed by '{o}'. fix: pick another ticket with ticket.sh frontier {slug}")
     body = (i.get("body") or "")
     m = BLOCK_LINE.search(body)
     for r in refs(m.group(0).split(":**", 1)[1] if m else ""):
         b = byn.get(r)
-        if not b or not closed(b): die(f"ticket {nn} is blocked by #{r}, which isn't done yet")
+        if not b or not closed(b): die(f"ticket {nn} is blocked by #{r}, which isn't done yet. fix: pick another ticket with ticket.sh frontier {slug}")
     if o != me:
         gh("issue", "comment", str(i["number"]), "--body", f"claim: {me}")
         o = owner_of(issue(i["number"]))
-        if o != me: die(f"ticket {nn} is already claimed by '{o}' (they got there first). Pick another ticket on the frontier.")
+        if o != me: die(f"ticket {nn} is already claimed by '{o}' (they got there first). fix: pick another ticket with ticket.sh frontier {slug}")
     gh("issue", "edit", str(i["number"]), "--add-label", "in-progress", "--add-assignee", "@me", check=False)
     print(f"claimed #{i['number']} for {me} on GitHub")
 elif cmd == "release":
-    if o != me: die(f"ticket {nn} is owned by '{o or 'nobody'}', not you; only the owner releases it")
+    if o != me: die(f"ticket {nn} is owned by '{o or 'nobody'}', not you. fix: ask them to release it, or pass --as <owner> if you are the owner")
     gh("issue", "comment", str(i["number"]), "--body", f"release: {me}")
     gh("issue", "edit", str(i["number"]), "--remove-label", "in-progress", "--remove-assignee", "@me", check=False)
     print(f"released #{i['number']}")
 elif cmd == "block":
-    if o not in (None, me): die(f"ticket {nn} is owned by '{o}', not you")
+    if o not in (None, me): die(f"ticket {nn} is owned by '{o}', not you. fix: pass --as '{o}' if that's you, or leave it to them")
     gh("issue", "comment", str(i["number"]), "--body", f"blocked: {me}" + (f"\n\n{note}" if note else ""))
     gh("issue", "edit", str(i["number"]), "--add-label", "blocked", check=False)
     print(f"marked #{i['number']} blocked")
 elif cmd == "done":
-    if o not in (None, me): die(f"ticket {nn} is owned by '{o}', not you")
+    if o not in (None, me): die(f"ticket {nn} is owned by '{o}', not you. fix: pass --as '{o}' if that's you, or leave it to them")
     gh("issue", "comment", str(i["number"]), "--body", f"done: {me}" + (f"\n\n{note}" if note else ""))
     gh("issue", "close", str(i["number"]))
     gh("issue", "edit", str(i["number"]), "--remove-label", "in-progress", check=False)
@@ -258,28 +261,28 @@ edit_in() {
   local dir="$1" t owner ref b
   t="$(ls "$dir/.scratch/$SLUG/issues/$NN"-*.md 2>/dev/null | head -1)"
   if [ -z "$t" ]; then
-    [ "$dir" = "$ROOT" ] && echo "ticket: no ticket $NN in .scratch/$SLUG/issues/" >&2 \
+    [ "$dir" = "$ROOT" ] && echo "ticket: no ticket $NN in .scratch/$SLUG/issues/. fix: check the number with ticket.sh frontier $SLUG" >&2 \
       || echo "ticket: no ticket $NN in .scratch/$SLUG/issues/ on origin/$DEF. Fix: commit and push .scratch/$SLUG to origin/$DEF first" >&2
     return 1
   fi
   owner="${OWNER-$(field "$t" Owner)}"
   case "$CMD" in
     release)
-      [ "$owner" = "$ME" ] || { echo "ticket: ticket $NN is owned by '${owner:-nobody}', not you; only the owner releases it" >&2; return 1; }
+      [ "$owner" = "$ME" ] || { echo "ticket: ticket $NN is owned by '${owner:-nobody}', not you. fix: ask them to release it, or pass --as <owner> if you are the owner" >&2; return 1; }
       sed -i.bak -E 's/^\*\*Owner:\*\*.*/**Owner:** unclaimed/' "$t" ;;
     block|done)
-      case "$owner" in ""|unclaimed|"$ME") ;; *) echo "ticket: ticket $NN is owned by '$owner', not you" >&2; return 1 ;; esac
+      case "$owner" in ""|unclaimed|"$ME") ;; *) echo "ticket: ticket $NN is owned by '$owner', not you. fix: pass --as '$owner' if that's you, or leave it to them" >&2; return 1 ;; esac
       sed -i.bak -E "s/^\*\*Status:\*\*.*/**Status:** $( [ "$CMD" = done ] && echo done || echo blocked )/" "$t" ;;
     claim)
-      case "$owner" in ""|unclaimed|"$ME") ;; *) echo "ticket: ticket $NN is already claimed by '$owner'. Pick another ticket on the frontier." >&2; return 1 ;; esac
-      [ "$(field "$t" Status)" = done ] && { echo "ticket: ticket $NN is already done" >&2; return 1; }
+      case "$owner" in ""|unclaimed|"$ME") ;; *) echo "ticket: ticket $NN is already claimed by '$owner'. fix: pick another ticket with ticket.sh frontier $SLUG" >&2; return 1 ;; esac
+      [ "$(field "$t" Status)" = done ] && { echo "ticket: ticket $NN is already done. fix: pick another ticket with ticket.sh frontier $SLUG" >&2; return 1; }
       for ref in $(field "$t" 'Blocked by' | refs); do   # done here, or in your checkout (e.g. an integration branch)
         b=0
         for d in "$dir" "$ROOT"; do
           f="$(ls "$d/.scratch/$SLUG/issues/$ref"-*.md 2>/dev/null | head -1)"
           [ -n "$f" ] && [ "$(field "$f" Status)" = done ] && b=1
         done
-        [ "$b" = 1 ] || { echo "ticket: ticket $NN is blocked by $ref, which isn't done yet" >&2; return 1; }
+        [ "$b" = 1 ] || { echo "ticket: ticket $NN is blocked by $ref, which isn't done yet. fix: pick another ticket with ticket.sh frontier $SLUG" >&2; return 1; }
       done
       sed -i.bak -E "s/^\*\*Owner:\*\*.*/**Owner:** $ME_SED/" "$t" ;;
   esac
@@ -291,7 +294,11 @@ edit_in() {
 if [ "$CMD" = done ] || [ "$CMD" = block ]; then
   OWNER="$(owner_now)"
   t="$(edit_in "$ROOT")" || exit 1
-  echo "marked $SLUG-$NN $CMD in ${t#$ROOT/} (commit it with your work)"; exit 0
+  # Evidence goes in its own file per ticket: editing the ticket would stale its cold read (D4),
+  # and parallel implementers appending to one shared file would conflict at merge.
+  mkdir -p "$ROOT/.scratch/$SLUG/evidence"
+  printf -- '- %s %s-%s %s by %s: %s\n' "$(date '+%F %H:%M')" "$SLUG" "$NN" "$CMD" "$ME" "$NOTE" >> "$ROOT/.scratch/$SLUG/evidence/$NN.md"
+  echo "marked $SLUG-$NN $CMD in ${t#$ROOT/}, evidence in .scratch/$SLUG/evidence/$NN.md (commit both with your work)"; exit 0
 fi
 
 MSG="chore($SLUG-$NN): $CMD for $ME"
@@ -308,9 +315,9 @@ if [ "$REMOTE" = 0 ]; then
 fi
 
 for attempt in 1 2 3; do
-  git fetch -q origin "$DEF" || { echo "ticket: git fetch failed" >&2; exit 1; }
+  git fetch -q origin "$DEF" || { echo "ticket: git fetch failed. fix: check your network and git remote -v, then retry" >&2; exit 1; }
   TMP="$(mktemp -d)"; rmdir "$TMP"
-  git worktree add -q --detach "$TMP" "origin/$DEF" || { echo "ticket: couldn't create a temp worktree" >&2; exit 1; }
+  git worktree add -q --detach "$TMP" "origin/$DEF" || { echo "ticket: couldn't create a temp worktree. fix: git worktree prune, then retry" >&2; exit 1; }
   if ! t="$(edit_in "$TMP")"; then git worktree remove --force "$TMP"; exit 1; fi
   git -C "$TMP" add "$t" && git -C "$TMP" commit -qm "$MSG"
   if git -C "$TMP" push -q origin "HEAD:$DEF" 2>/dev/null; then
@@ -319,7 +326,7 @@ for attempt in 1 2 3; do
     exit 0
   fi
   git worktree remove --force "$TMP"
-  echo "ticket: someone pushed first, re-checking ($attempt/3)..." >&2
+  echo "ticket: note: someone pushed first, re-checking ($attempt/3)..." >&2
 done
-echo "ticket: gave up after 3 rejected pushes. Pull and try again." >&2
+echo "ticket: gave up after 3 rejected pushes. fix: git pull, then run the same command again" >&2
 exit 1

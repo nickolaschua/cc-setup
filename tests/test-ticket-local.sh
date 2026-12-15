@@ -38,7 +38,10 @@ mkdir -p "$S/.scratch"; cp -r "$KIT/tests/fixtures/due-dates" "$S/.scratch/due-d
   && [ -z "$(git -C "$S" status --porcelain)" ] && pass "solo: claim commits in place" || bad "solo claim"
 out="$(cd "$S" && bash "$C" frontier due-dates 2>&1)"
 echo "$out" | grep -q '^01' && ! echo "$out" | grep -q '^02' && pass "frontier: 01 (yours), not 02 (blocked)" || bad "frontier: $out"
-(cd "$S" && bash "$C" done due-dates 01 >/dev/null 2>&1) && grep -q '^\*\*Status:\*\* done' "$S/.scratch/due-dates/issues/01-set-due-date.md" \
+out="$(cd "$S" && bash "$C" done due-dates 01 2>&1)"; [ $? -eq 2 ] && echo "$out" | grep -q 'fix: add --note' && grep -q '^\*\*Status:\*\* ready' "$S/.scratch/due-dates/issues/01-set-due-date.md" \
+  && pass "done without --note is refused, naming the fix" || bad "done without evidence: $out"
+(cd "$S" && bash "$C" done due-dates 01 --note "npm test: 12 passed" >/dev/null 2>&1) && grep -q '^\*\*Status:\*\* done' "$S/.scratch/due-dates/issues/01-set-due-date.md" \
+  && grep -q 'due-dates-01 done by solo: npm test: 12 passed' "$S/.scratch/due-dates/evidence/01.md" \
   && [ -n "$(git -C "$S" status --porcelain)" ] && pass "done edits in place, left for the work commit" || bad "local done"
 out="$(cd "$S" && bash "$C" frontier due-dates 2>&1)"; echo "$out" | grep -q '^02' && pass "frontier: 02 opens once 01 is done" || bad "frontier after done: $out"
 (cd "$S" && bash "$C" pull due-dates >/dev/null 2>&1) && pass "pull is a harmless no-op in local mode" || bad "local pull"
