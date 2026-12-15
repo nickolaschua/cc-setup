@@ -9,6 +9,11 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP_DIR="$CLAUDE_DIR/backups/agentic-kit-$STAMP"
 KIT_HOME="$CLAUDE_DIR/agentic-kit"          # templates + docs the skills point at
 HOOK_DIR="$CLAUDE_DIR/hooks/agentic-kit"
+CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"     # Codex: hooks.json, agents/, AGENTS.md
+AGENTS_SKILLS="$HOME/.agents/skills"        # Codex's user skills folder
+# Which agents the kit was installed for (claude, codex or both), written by install.sh.
+kit_agents() { cat "$KIT_HOME/agents" 2>/dev/null || echo claude; }
+for_agent() { case " $(kit_agents) " in *" $1 "*|*" both "*) return 0 ;; *) return 1 ;; esac; }
 
 # ---- pinned dependencies (bump deliberately; record the date) ----
 MATT_SKILLS_URL="https://github.com/mattpocock/skills.git"

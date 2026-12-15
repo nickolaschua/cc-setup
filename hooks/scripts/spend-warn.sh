@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# spend-warn.sh: PreToolUse hook on Agent|Workflow. It WARNS and never blocks (always exits 0).
+# spend-warn.sh: PreToolUse hook on Agent|Workflow (Codex: spawn_agent). It WARNS and never blocks (always exits 0).
 # It warns on:
 #  - more than 4 agent spawns in this session in the last 15 minutes
 #  - an Explore/lookup agent asked to run on a top-tier model (opus/fable)
@@ -22,7 +22,7 @@ recent="$(awk -v n="$now" '$1 > n-900' "$f" | wc -l | tr -d ' ')"
 awk -v n="$now" '$1 > n-3600' "$f" > "$f.tmp" 2>/dev/null && mv "$f.tmp" "$f"
 [ "$recent" -gt "$LIMIT" ] && add "$recent agents spawned in 15 min (limit $LIMIT). Can you review all of it? Batch or wait."
 
-if printf '%s' "$input" | grep -qE '"subagent_type"[[:space:]]*:[[:space:]]*"(Explore|explore|claude-code-guide|web-fetch)"' \
+if printf '%s' "$input" | grep -qE '"(subagent_type|agent_type)"[[:space:]]*:[[:space:]]*"(Explore|explore|explorer|claude-code-guide|web-fetch)"' \
   && printf '%s' "$input" | grep -qiE '"model"[[:space:]]*:[[:space:]]*"(opus|fable)'; then
   add "a lookup agent is set to a top-tier model. Use haiku or sonnet for search and reading."
 fi

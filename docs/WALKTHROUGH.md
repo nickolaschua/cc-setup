@@ -81,7 +81,7 @@ in the prompt. It's logged, and in team mode only alice can do it.
 
 | Rule | Enforced by |
 |---|---|
-| Big builds need READY | `build-gate` hook (Workflow, `ralph`, worktree agents) + both Ralph launchers |
+| Big builds need READY | `build-gate` hook (Workflow, `ralph`, worktree agents; Codex: `worker`/`ralph` spawns) + both Ralph launchers |
 | Small vs big | the agent's judgement (global CLAUDE.md). A big job done by a single agent isn't hook-gated |
 | One owner per ticket | `ticket.sh` (git push race, a git ref lock with no remote, or earliest claim comment on GitHub) |
 | Matt's skills use `ticket.sh` | the tracker doc `kit-init` writes (docs/agents/issue-tracker.md); a model following it, not a hook |

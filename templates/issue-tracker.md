@@ -43,7 +43,7 @@ with blockers first. Show the person the breakdown and wait for their approval.
 - **Can't finish:** `ticket.sh block <slug> <NN> --as "<same name>" --note "<why>"`, and
   stop. Hit anything on the stop list in `HOW_WE_WORK.md`: block, don't guess.
 - **Subagent prompts:** always include the path `.scratch/<slug>`. The `build-gate`
-  hook uses it to check the spec is READY. Without it, a worktree agent is blocked.
+  hook uses it to check the spec is READY. Without it, a worktree agent (Codex: a `worker`) is blocked.
 - **Closing out:** implementers have already closed their tickets. At the end, run
   `ticket.sh frontier <slug>` to confirm nothing is left, rather than closing tickets again.
 [local]- **Claims and branches:** claims land on the default branch; `done` lands on your work branch. They touch different lines, so merging the integration branch back is clean.

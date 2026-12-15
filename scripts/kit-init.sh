@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # kit-init.sh: set up the current git repo for the agentic kit. Safe to re-run.
 #
-#   kit-init.sh [--team <lead-name>] [--gate lite|full] [--tracker local|github]
+#   kit-init.sh [--team <lead-name>] [--gate lite|full] [--tracker local|github] [--agent claude|codex|both]
 #
 # Steps:
 #  - CLAUDE.md from the project template, only if missing. It never overwrites an
@@ -13,13 +13,17 @@
 #  - --tracker github: TRACKER line, checks the gh CLI, gitignores the pulled ticket copies.
 #  - docs/agents/issue-tracker.md and domain.md, only if missing: Matt Pocock's skills
 #    (/to-tickets, /implement-spec) read them, so his skills claim and close through ticket.sh.
+#  - --agent codex|both: AGENTS.md (Codex's instructions file), only if missing. It points at
+#    CLAUDE.md, so the repo's rules live in one file for every agent.
 set -u
 KIT="${AGENTIC_KIT_HOME:-$HOME/.claude/agentic-kit}"
-LEAD=""; GATE="lite"; TRACKER="local"
+LEAD=""; GATE="lite"; TRACKER="local"; AGENT="claude"
 while [ $# -gt 0 ]; do
   case "$1" in --team) LEAD="${2:-}"; shift ;; --gate) GATE="${2:-lite}"; shift ;; --tracker) TRACKER="${2:-local}"; shift ;;
-    *) echo "usage: kit-init.sh [--team <lead>] [--gate lite|full] [--tracker local|github]" >&2; exit 2 ;; esac; shift
+    --agent) AGENT="${2:-claude}"; shift ;;
+    *) echo "usage: kit-init.sh [--team <lead>] [--gate lite|full] [--tracker local|github] [--agent claude|codex|both]" >&2; exit 2 ;; esac; shift
 done
+case "$AGENT" in claude|codex|both) ;; *) echo "kit-init: --agent must be claude, codex or both" >&2; exit 2 ;; esac
 case "$TRACKER" in local|github) ;; *) echo "kit-init: --tracker must be local or github (gitlab is planned)" >&2; exit 2 ;; esac
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "kit-init: run this inside a git repo" >&2; exit 2; }
 cd "$ROOT"
@@ -70,6 +74,26 @@ Single-context: one `GLOSSARY.md` at the root and decisions in `docs/adr/`.
 - Graph facts come from parsing, never from an LLM: see the kit's DESIGN_DECISIONS D17.
 MD
   say "ok    wrote docs/agents/domain.md"
+fi
+
+if [ "$AGENT" != claude ]; then
+  AGENTS_POINTER='This repo'"'"'s rules for every coding agent are in `CLAUDE.md` in this folder: mode, tracker,
+verified commands, no-touch zones and invariants. Read it before any work.'
+  if [ ! -f AGENTS.md ]; then
+    cat > AGENTS.md <<MD
+# Agent instructions
+
+$AGENTS_POINTER
+
+- Big work (more than one agent) needs a READY spec: \`bash ~/.claude/scripts/ready-check.sh <slug>\`.
+- Spawn implementers with agent_type \`worker\` (Ralph: \`ralph\`) and name \`.scratch/<slug>\` in the
+  message. The build-gate hook checks that; explorer agents are never gated.
+- Tickets go through ticket.sh: see \`docs/agents/issue-tracker.md\`.
+- The process: \`~/.claude/agentic-kit/HOW_WE_WORK.md\`.
+MD
+    say "ok    wrote AGENTS.md (points Codex at CLAUDE.md)"
+  elif grep -q 'CLAUDE.md' AGENTS.md; then say "ok    AGENTS.md already points at CLAUDE.md"
+  else say "note  AGENTS.md exists (kept); add this so Codex reads the same rules:"; printf '%s\n' "$AGENTS_POINTER" | sed 's/^/        /'; fi
 fi
 
 touch .gitignore

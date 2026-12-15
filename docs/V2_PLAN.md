@@ -352,7 +352,7 @@ first. Real-use evidence would sharpen this, but the person chose to do it now.
 - Commits end with the Co-Authored-By line. Work on a branch. Never push to `main`,
   merge or tag without the person's explicit OK.
 
-## Handoff (2026-12-15): A done, B and C not started
+## Handoff (2026-12-15): A and B done, C not started
 
 Branch `tracker-github`, pushed, not merged. Read the "Next work" section above first.
 
@@ -394,8 +394,32 @@ only on the integration branch couldn't be claimed. GitHub mode was already fine
 - CI on macOS and Linux runs after the push. Check the Actions tab.
 - Real `gh` is still untested (only the fake).
 
-### B. Codex support: not started
-Plan as in "Next work". Research Codex's mechanisms from primary sources first.
+### B. Codex support: done (D19)
+Researched from OpenAI's Codex docs (learn.chatgpt.com/docs) and the `openai/codex` source,
+checked against 0.177.4. Codex now has hooks like Claude's, so the kit reuses its hook
+scripts rather than porting the gate to git or CI.
+- `install.sh --agent claude|codex|both`:
+  - Codex gets the 4 hooks in `~/.codex/hooks.json` (merged, never replaced).
+  - The skills go to `~/.agents/skills`.
+  - `~/.codex/agents/*.toml` are generated from `agents/*.md`.
+  - `~/.codex/AGENTS.md` is written (the global rules plus a Codex section).
+  - `$KIT_HOME/agents` records which agents are set up; verify, doctor and uninstall read it.
+- `kit-init --agent codex|both` writes an `AGENTS.md` that points at CLAUDE.md. It never
+  overwrites an existing one.
+- `build-gate` gates `spawn_agent` with `agent_type` `worker`/`ralph`.
+  `spend-warn` knows `explorer`.
+- `ralph-afk.sh --agent codex` and `ralph-afk.ps1 -Agent codex` run `codex exec --sandbox
+  workspace-write --dangerously-bypass-hook-trust -`, and check the guard in `~/.codex/hooks.json`.
+- Tests: Codex payloads in test-hooks, `--agent codex` in test-bootstrap, stub `codex` in
+  both Ralph tests, and `kit-init --agent` in test-implement-spec.
+
+**Not verified** (Codex isn't installed here; the person chose not to install it). D19
+lists these: the `spawn_agent` input keys, hooks inside subagents, `--dangerously-bypass-
+hook-trust` on `exec`, git commits under `workspace-write`, Codex's limit message, and
+`commandWindows` running Git Bash. The first live check: install Codex, run
+`install.sh --apply --agent codex`, trust the hooks in `/hooks`, spawn a `worker` without a
+spec, and check that `~/.claude/logs/agentic-kit.log` shows a BLOCK.
+**Not done:** Matt's skills under Codex (they're installed only as a Claude plugin).
 
 ### C. Lauren pass: not started
 Plan as in "Next work". The findings list needs the person's approval before any change.

@@ -3,6 +3,8 @@
 #
 # Gated:      every Workflow run; Agent spawns of subagent_type "ralph" or with
 #             isolation "worktree" (by kit convention, implementers run in worktrees).
+#             Codex: spawn_agent with agent_type "worker" or "ralph". Codex has no
+#             per-agent worktree flag, so the agent type marks a builder (D19).
 # Not gated:  research, explore and other agents.
 # Pass:       the call names .scratch/<slug> (or "slug": "<slug>") and
 #             ready-check.sh <slug> succeeds.
@@ -21,6 +23,8 @@ case "$tool" in
   Workflow) ;;
   Agent)
     printf '%s' "$input" | grep -qE '"subagent_type"[[:space:]]*:[[:space:]]*"ralph"|"isolation"[[:space:]]*:[[:space:]]*"worktree"' || exit 0 ;;
+  spawn_agent)
+    printf '%s' "$input" | grep -qE '"agent_type"[[:space:]]*:[[:space:]]*"(worker|ralph)"' || exit 0 ;;
   *) exit 0 ;;
 esac
 

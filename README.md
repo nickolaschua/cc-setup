@@ -20,6 +20,7 @@ works solo, and in teams at hackathons and on real products.
 ```bash
 bash bootstrap/install.sh            # dry run
 bash bootstrap/install.sh --apply    # install (asks before touching CLAUDE.md / settings.json; backs up)
+                                     # add --agent codex (or both) to set up OpenAI Codex too (D19)
 bash bootstrap/verify.sh
 bash ~/.claude/scripts/kit-init.sh   # in each project repo (add --team <lead> for team mode)
 ```

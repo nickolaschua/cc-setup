@@ -33,20 +33,20 @@ Run the `readiness-gate` skill. It produces `.scratch/<slug>/`:
 | Tickets | `issues/NN-*.md` | criteria, Blocked by, Owner | + Mode (AFK/HITL), Risk (low/high) |
 | Cold read | `cold-read/NN.md` | riskiest ticket | every ticket (≤5), otherwise high-risk + a third |
 
-`bash ~/.claude/scripts/ready-check.sh <slug>` decides whether the gate passes,
-deterministically. Every failure it prints comes with its fix.
+`bash ~/.claude/scripts/ready-check.sh <slug>` decides it deterministically; every FAIL names its fix.
 
 **What enforces it:**
 - The `build-gate` hook blocks Workflow runs, `ralph` agents and worktree-isolated
   agents unless they name a READY spec (`.scratch/<slug>` or `args.slug`).
 - Both Ralph launchers run the same check.
+- **Codex** (`install.sh --agent codex`): the same hook gates `worker` and `ralph` spawns,
+  once you trust it in `/hooks`. D19 lists what's enforced and what's only advised there.
 
 **Override:** `GATE_OVERRIDE: <reason>` in the build prompt. It's logged to
 `.scratch/overrides.log` and copied into the PR. In team mode only the `LEAD` can
 override. Agents never add an override on their own.
 
-The gate level comes from `gate:` in the spec, which overrides `GATE_DEFAULT:` in the
-project CLAUDE.md. The default is lite.
+Gate level: `gate:` in the spec, else `GATE_DEFAULT:` in the project CLAUDE.md (default lite).
 
 ## 3. Building
 - **TDD at the agreed seam.** Fewer seams are better.

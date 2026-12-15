@@ -32,7 +32,7 @@ if command -v node >/dev/null 2>&1; then
   done
 fi
 
-left="$(grep -rlniE 'gsd|\.planning/|STATE\.md|opus-supervisor|sonnet-implementer|obsidian' "$KIT" --exclude-dir=.git --exclude-dir=tests \
+left="$(grep -rlniE 'gsd|\.planning/|STATE\.md|opus-supervisor|sonnet-implementer|obsidian' "$KIT" --exclude-dir=.git --exclude-dir=tests --exclude-dir=graphify-out \
   --exclude=CHANGELOG.md --exclude=README.md --exclude=V2_PLAN.md --exclude=DESIGN_DECISIONS.md --exclude=common.sh --exclude=install.sh --exclude=uninstall.sh --exclude=doctor.sh 2>/dev/null)"
 [ -z "$left" ] && pass "no v1 (GSD / model-role / Obsidian) references outside history files" || { bad "v1 references in:"; echo "$left" | sed 's/^/      /'; }
 exit $STATUS

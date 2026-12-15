@@ -42,6 +42,18 @@ gate '{"tool_name":"Workflow","tool_input":{"script":"...","args":{"slug":"due-d
 [ $? -eq 0 ] && pass "workflow naming a READY spec (args.slug) passes" || { bad "ready workflow"; cat "$HOME/err"; }
 gate '{"tool_name":"Agent","tool_input":{"subagent_type":"general-purpose","isolation":"worktree","prompt":"implement .scratch/due-dates/issues/01"}}'
 [ $? -eq 0 ] && pass "worktree implementer on a READY spec passes" || { bad "ready implementer"; cat "$HOME/err"; }
+# Codex: spawn_agent (tool_name on stdin; "Agent" is only a matcher alias). No worktree flag
+# exists there, so agent_type worker/ralph marks a builder; explorer and default never gate.
+gate '{"tool_name":"spawn_agent","tool_input":{"agent_type":"explorer","message":"find the auth code"}}'
+[ $? -eq 0 ] && pass "codex: explorer spawns are not gated" || bad "codex explorer gated"
+gate '{"tool_name":"spawn_agent","tool_input":{"message":"summarise the README"}}'
+[ $? -eq 0 ] && pass "codex: default spawns are not gated" || bad "codex default gated"
+gate '{"tool_name":"spawn_agent","tool_input":{"agent_type":"worker","message":"implement the feature"}}'
+[ $? -eq 2 ] && grep -q "doesn't name a READY spec" "$HOME/err" && pass "codex: a worker with no spec is blocked, with a fix" || bad "codex worker without spec"
+gate '{"tool_name":"spawn_agent","tool_input":{"agent_type":"worker","message":"implement .scratch/due-dates/issues/01"}}'
+[ $? -eq 0 ] && pass "codex: a worker on a READY spec passes" || { bad "codex ready worker"; cat "$HOME/err"; }
+gate '{"tool_name":"spawn_agent","tool_input":{"agent_type": "ralph","message":"run it"}}'
+[ $? -eq 2 ] && pass "codex: a ralph spawn is gated" || bad "codex ralph not gated"
 sed -i.bak 's/returns 400/returns 422/' "$R/.scratch/due-dates/issues/01-set-due-date.md"
 gate '{"tool_name":"Agent","tool_input":{"subagent_type":"ralph","prompt":"run .scratch/due-dates"}}'
 [ $? -eq 2 ] && grep -q "NOT READY" "$HOME/err" && grep -q "stale" "$HOME/err" && pass "ralph on a stale spec is blocked, naming the failure" || { bad "stale spec"; cat "$HOME/err"; }
@@ -69,6 +81,8 @@ out=$(printf '{"session_id":"s2","tool_name":"Agent","tool_input":{"subagent_typ
 echo "$out" | grep -q "lookup agent" && pass "warns on top-tier model for lookups" || bad "lookup model warn"
 out=$(printf '{"session_id":"s3","tool_name":"Agent","tool_input":{"subagent_type":"Explore","model":"haiku"}}' | bash "$H/spend-warn.sh")
 [ -z "$out" ] && pass "cheap lookup agent: silent" || bad "false warning: $out"
+out=$(printf '{"session_id":"s4","tool_name":"spawn_agent","tool_input":{"agent_type":"explorer","model":"opus"}}' | bash "$H/spend-warn.sh")
+echo "$out" | grep -q "lookup agent" && pass "codex: warns on a top-tier model for an explorer" || bad "codex lookup model warn"
 grep -q " BLOCK " "$HOME/.claude/logs/agentic-kit.log" 2>/dev/null && pass "build-gate logs its blocks (doctor --live relies on this)" || bad "no BLOCK lines logged"
 rm -rf "$R" "$HOME"
 exit $STATUS

@@ -100,5 +100,15 @@ K="$W/init-own"; git init -q -b main "$K"; cfg "$K" lead; printf '# Mine\n' > "$
 out="$(init "$K")"; echo "$out" | grep -q "## Agent skills" && ! grep -q "Agent skills" "$K/CLAUDE.md" \
   && pass "kit-init prints the Agent skills block for an existing CLAUDE.md" || bad "kit-init Agent skills hint: $out"
 
+K="$W/init-codex"; git init -q -b main "$K"; cfg "$K" lead
+init "$K" --agent codex >/dev/null
+grep -q 'CLAUDE.md' "$K/AGENTS.md" && grep -q 'worker' "$K/AGENTS.md" && grep -q '.scratch/<slug>' "$K/AGENTS.md" \
+  && pass "kit-init --agent codex: AGENTS.md points at CLAUDE.md, with the spawn rule" || bad "kit-init AGENTS.md"
+printf '# Theirs\n' > "$K/AGENTS.md"; out="$(init "$K" --agent codex)"
+grep -q '^# Theirs' "$K/AGENTS.md" && ! grep -q 'CLAUDE.md' "$K/AGENTS.md" && echo "$out" | grep -q "AGENTS.md exists" \
+  && pass "kit-init leaves an existing AGENTS.md alone and says what to add" || bad "kit-init AGENTS.md overwrite: $out"
+K="$W/init-claude"; git init -q -b main "$K"; cfg "$K" lead; init "$K" >/dev/null
+[ ! -f "$K/AGENTS.md" ] && pass "kit-init without --agent writes no AGENTS.md" || bad "kit-init wrote AGENTS.md by default"
+
 rm -rf "$W" 2>/dev/null
 exit $STATUS

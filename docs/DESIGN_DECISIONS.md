@@ -119,3 +119,35 @@ not a heredoc, because people read and edit it. That's the +1 file.
 - **Blockers count as done** on origin or in your own checkout (the integration branch).
 - **No remote: the lock is `refs/tickets/<slug>/<NN>`**, created with `git update-ref`
   only if the ref is absent. Every worktree shares refs, so a second run is refused.
+
+## D19. Codex: same scripts, same hooks; enforced vs advised, written down
+Codex (checked against 0.177.4, 2026-12-12) has PreToolUse hooks with Claude's input shape
+and exit-2 blocking. So `install.sh --agent codex` registers the *same* hook scripts in
+`~/.codex/hooks.json`, rather than porting the gate to git or CI. Scripts stay in
+`~/.claude/scripts`, so both agents share one install. Skills go to `~/.agents/skills` (same
+SKILL.md format). Agents become `~/.codex/agents/*.toml`. A repo's rules stay in CLAUDE.md,
+and `kit-init --agent codex` writes an AGENTS.md that points at it. No new kit files.
+
+| Rule | Claude Code | Codex |
+|---|---|---|
+| Big builds need READY | enforced: hook on Workflow, `ralph`, worktree agents | **enforced** on `spawn_agent` with `agent_type` `worker`/`ralph`, once trusted in `/hooks`. A builder spawned as `default` is **not gated**: Codex has no per-agent worktree flag, so spawning builders as `worker` is only **advised** (AGENTS.md) |
+| Ralph needs READY + guard | enforced in both launchers | **enforced** (`--agent codex` runs `codex exec`) |
+| Destructive commands | guard hook (warns) | same guard on `Bash` (warns) |
+| One owner per ticket | `ticket.sh` | same (`ticket.sh` doesn't care which agent runs it) |
+| Small vs big, stop list, review rules | advised | advised |
+| Spend warnings | `spend-warn` | same, on spawns (model names are Claude's, so mostly silent) |
+| Hooks still fire after an update | `doctor --live` | **not checked**: doctor tests the script offline, and you re-check `/hooks` |
+
+- **Trust is the weak point.** Codex skips hooks you installed yourself until you trust
+  them in `/hooks`, and asks again whenever a hook file changes. Until you do, Codex
+  enforces nothing. install, verify and doctor say so. The Ralph launcher passes
+  `--dangerously-bypass-hook-trust`, so the guard it checked for actually runs unattended.
+- **Unverified (Codex isn't installed here; tests use Codex-shaped JSON and stub CLIs):**
+  - the exact `spawn_agent` input keys (`agent_type` comes from Codex's source, not its docs);
+  - whether hooks fire inside subagents;
+  - whether `--dangerously-bypass-hook-trust` is accepted by `codex exec`;
+  - whether `workspace-write` lets Ralph commit (if not, use `--codex-sandbox danger-full-access`);
+  - Codex's usage-limit message (the launchers fall back to probing);
+  - `commandWindows` pointing at Git Bash.
+- **Not done:** Matt Pocock's skills for Codex. His repo ships Codex metadata, but the
+  kit installs them only as a Claude plugin.

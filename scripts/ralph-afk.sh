@@ -2,7 +2,7 @@
 # ralph-afk.sh: limit-aware Ralph AFK launcher for mac/linux (and Git Bash).
 # It is the twin of ralph-afk.ps1.
 #
-# Runs bounded headless Ralph iterations (claude -p) over the AFK tickets of a READY
+# Runs bounded headless Ralph iterations (claude -p, or codex exec) over the AFK tickets of a READY
 # spec in .scratch/<slug>/. It refuses to start unless ready-check.sh passes.
 # On a usage limit it sleeps until the reset (an epoch "resetsAt" in the output),
 # or probes every N minutes, then reruns the same iteration from scratch. The
@@ -10,6 +10,11 @@
 #
 #   ralph-afk.sh --slug <slug> [--project DIR] [--max-iterations 10] [--max-turns 80]
 #                [--max-hours 12] [--grace 120] [--probe-minutes 15]
+#                [--agent claude|codex] [--cli <command>] [--codex-sandbox workspace-write]
+#   Codex: each iteration is 'codex exec --sandbox <mode> --dangerously-bypass-hook-trust -'
+#   with the prompt on stdin. The bypass makes the kit's hooks (the guard) run without a
+#   stored /hooks trust; the preflight checks they're in ~/.codex/hooks.json. Codex has no
+#   --max-turns, so the iteration and wall-clock caps bound the run.
 #   Detached:  nohup ralph-afk.sh --slug my-feature >/dev/null 2>&1 &
 #   Watch:     tail -f .scratch/<slug>/ralph.log
 #
@@ -33,18 +38,29 @@ ralph_status() {
 [ "${BASH_SOURCE[0]}" != "$0" ] && return 0
 
 PROJECT="."; SLUG=""; MAXI=10; TURNS=80; HOURS=12; GRACE=120; PROBE=15
-CLAUDE="claude"; READY="$HOME/.claude/scripts/ready-check.sh"; SKIPGUARD=0
+CLAUDE=""; READY="$HOME/.claude/scripts/ready-check.sh"; SKIPGUARD=0; AGENT=claude; SANDBOX=workspace-write
 while [ $# -gt 0 ]; do
   case "$1" in
     --project) PROJECT="$2"; shift ;; --slug) SLUG="$2"; shift ;;
     --max-iterations) MAXI="$2"; shift ;; --max-turns) TURNS="$2"; shift ;;
     --max-hours) HOURS="$2"; shift ;; --grace) GRACE="$2"; shift ;;
-    --probe-minutes) PROBE="$2"; shift ;; --claude) CLAUDE="$2"; shift ;;
+    --probe-minutes) PROBE="$2"; shift ;; --claude|--cli) CLAUDE="$2"; shift ;;
+    --agent) AGENT="$2"; shift ;; --codex-sandbox) SANDBOX="$2"; shift ;;
     --ready-check) READY="$2"; shift ;; --skip-guard-check) SKIPGUARD=1 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac; shift
 done
 
+case "$AGENT" in claude|codex) ;; *) echo "--agent must be claude or codex" >&2; exit 2 ;; esac
+CLAUDE="${CLAUDE:-$AGENT}"
+# run_agent <prompt> [probe]: one headless run of the chosen agent; output on stdout.
+run_agent() {
+  if [ "$AGENT" = codex ]; then
+    if [ -n "${2:-}" ]; then printf '%s' "$1" | "$CLAUDE" exec --sandbox read-only -
+    else printf '%s' "$1" | "$CLAUDE" exec --sandbox "$SANDBOX" --dangerously-bypass-hook-trust -; fi
+  elif [ -n "${2:-}" ]; then "$CLAUDE" -p "$1" --max-turns 1
+  else "$CLAUDE" -p "$1" --dangerously-skip-permissions --max-turns "$TURNS"; fi
+}
 cd "$PROJECT" || exit 2
 SPEC=".scratch/$SLUG"; LOG=""
 [ -n "$SLUG" ] && [ -d "$SPEC" ] && LOG="$SPEC/ralph.log"
@@ -56,10 +72,13 @@ if [ -z "$SLUG" ]; then pf "--slug is required (the .scratch/<slug> spec to buil
 elif [ ! -d "$SPEC" ]; then pf "$SPEC not found - run the readiness-gate skill first"
 elif ! rc="$(bash "$READY" "$SLUG" --no-write --quiet 2>&1)"; then pf "spec '$SLUG' is NOT READY - Ralph only builds READY specs: $rc"; fi
 git rev-parse --git-dir >/dev/null 2>&1 || pf "not a git repository"
-command -v "$CLAUDE" >/dev/null 2>&1 || [ -x "$CLAUDE" ] || pf "claude not found ($CLAUDE)"
+command -v "$CLAUDE" >/dev/null 2>&1 || [ -x "$CLAUDE" ] || pf "$AGENT not found ($CLAUDE)"
 [ -n "$(git status --porcelain 2>/dev/null | grep -v "^?? $SPEC/ralph.log")" ] && pf "uncommitted changes - commit or stash before an AFK run"
-if [ "$SKIPGUARD" = 0 ] && ! grep -q 'dangerous-command-guard' "$HOME/.claude/settings.json" 2>/dev/null; then
+if [ "$SKIPGUARD" = 0 ] && [ "$AGENT" = claude ] && ! grep -q 'dangerous-command-guard' "$HOME/.claude/settings.json" 2>/dev/null; then
   pf "dangerous-command-guard hook not registered in ~/.claude/settings.json - refusing --dangerously-skip-permissions without it (run bootstrap/install.sh --apply)"
+fi
+if [ "$SKIPGUARD" = 0 ] && [ "$AGENT" = codex ] && ! grep -q 'dangerous-command-guard' "${CODEX_HOME:-$HOME/.codex}/hooks.json" 2>/dev/null; then
+  pf "dangerous-command-guard hook not registered in ~/.codex/hooks.json - refusing an unattended codex run without it (run bootstrap/install.sh --apply --agent codex)"
 fi
 [ "$fail" = 1 ] && exit 2
 
@@ -72,12 +91,12 @@ RALPH_STATUS: CONTINUE | RALPH_STATUS: COMPLETE | RALPH_STATUS: BLOCKED'
 
 deadline=$(( $(date +%s) + ${HOURS%.*} * 3600 ))
 iter=1; consec=0
-say "RUN START project=$(pwd) slug=$SLUG maxIterations=$MAXI maxTurns=$TURNS maxHours=$HOURS"
+say "RUN START agent=$AGENT project=$(pwd) slug=$SLUG maxIterations=$MAXI maxTurns=$TURNS maxHours=$HOURS"
 while [ "$iter" -le "$MAXI" ]; do
   [ "$(date +%s)" -gt "$deadline" ] && { say "STOP: wall-clock cap ($HOURS h) reached"; exit 3; }
   prompt="${PROMPT_TPL//\{SLUG\}/$SLUG}"; prompt="${prompt//\{ITER\}/$iter}"; prompt="${prompt//\{MAX\}/$MAXI}"
   say "ITER $iter/$MAXI starting"
-  out="$("$CLAUDE" -p "$prompt" --dangerously-skip-permissions --max-turns "$TURNS" 2>&1)"; code=$?
+  out="$(run_agent "$prompt" 2>&1)"; code=$?
   [ -n "$LOG" ] && printf '%s\n' "$out" >> "$LOG"
 
   if [ "$code" -ne 0 ] && limit_hit "$out"; then
@@ -91,7 +110,7 @@ while [ "$iter" -le "$MAXI" ]; do
       while :; do
         sleep $((PROBE * 60))
         [ "$(date +%s)" -gt "$deadline" ] && { say "STOP: wall-clock cap while waiting on the limit"; exit 3; }
-        "$CLAUDE" -p "Reply with the single word OK." --max-turns 1 >/dev/null 2>&1 && { say "limit lifted"; break; }
+        run_agent "Reply with the single word OK." probe >/dev/null 2>&1 && { say "limit lifted"; break; }
         say "still limited"
       done
     fi
