@@ -62,6 +62,8 @@ project CLAUDE.md. The default is lite.
   - push or deploy
 - **Never weaken, skip or delete a test** to get green.
 - **Commits** are `{type}(<slug>-<NN>): <title>`, one ticket per commit, small PRs.
+- **Matt's skills** (`/to-tickets`, `/implement-spec`) claim and close through `ticket.sh`,
+  because `kit-init.sh` writes the tracker doc they read (docs/agents/issue-tracker.md).
 - **Ralph:** builds AFK tickets unattended with
   `ralph-afk.sh --slug <slug>` or `ralph-afk.ps1 -Slug <slug>`, or with the `ralph`
   workflow. Check its handoff at `.scratch/<slug>/handoff-<date>.md`.
@@ -121,7 +123,8 @@ Set `MODE: team` and `LEAD: <git user.name>` in the project CLAUDE.md
    `frontier` to list what's startable. It works the same for both trackers
    (`TRACKER:` in the project CLAUDE.md):
    - **local:** tickets are files in `.scratch/<slug>/issues/`. A claim is pushed to
-     main, and the first push wins.
+     main, and the first push wins. A claim sets only `Owner:` and `done` only `Status:`,
+     so work branches merge back cleanly. With no remote, a claim locks a git ref.
    - **github:** tickets are issues. After you approve the breakdown, `ticket.sh push`
      publishes the drafts. A claim is a `claim: <name>` comment, and the earliest wins.
    - Either way, you can't claim a ticket someone else owns, or one whose blockers

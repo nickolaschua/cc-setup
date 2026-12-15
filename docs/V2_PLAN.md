@@ -347,7 +347,61 @@ first. Real-use evidence would sharpen this, but the person chose to do it now.
   starting.
 - `bash tests/run-all.sh` must pass, and CI must pass on Linux, macOS and Windows.
   New behaviour needs a test.
-- Kit size caps are enforced by `tests/test-kit-size.sh` (37 files now). Raising one
+- Kit size caps are enforced by `tests/test-kit-size.sh` (38 files now). Raising one
   needs a D-entry saying why. Prefer extending an existing file.
 - Commits end with the Co-Authored-By line. Work on a branch. Never push to `main`,
   merge or tag without the person's explicit OK.
+
+## Handoff (2026-12-15): A done, B and C not started
+
+Branch `tracker-github`, pushed, not merged. Read the "Next work" section above first.
+
+### A. The `/implement-spec` gap: done (D18)
+**What was wrong:** the "check first" experiment reproduced it. With `TRACKER: local`,
+`claim` pushed `Status: in-progress` to main while `done` wrote `Status: done` on the
+work branch, so **every ticket conflicted** when the integration branch merged back.
+`done` also checked the owner on the worktree's stale copy, so anyone could close a
+ticket. With no remote there was no lock at all. A ticket blocked by one that was done
+only on the integration branch couldn't be claimed. GitHub mode was already fine.
+
+**What changed:**
+- `scripts/ticket.sh` (local backend):
+  - `claim` and `release` touch only `Owner:`; `done` and `block` touch only `Status:`.
+  - `done` and `block` check the owner on `origin/<default>`.
+  - Blockers count as done on origin or in your own checkout.
+  - With no remote, a claim takes an atomic lock on `refs/tickets/<slug>/<NN>`.
+  - A missing ticket on origin names the fix (commit and push `.scratch/<slug>`).
+  - `git show origin/x:path` needs `MSYS_NO_PATHCONV=1` under Git Bash; without it
+    the owner check silently fell back to the stale copy on Windows.
+- `templates/issue-tracker.md` (new; cap 37 -> 38). kit-init renders it into
+  `docs/agents/issue-tracker.md`, keeping the `[local]` or `[github]` lines. It routes <!-- docs-check: ignore -->
+  Matt's skills through `ticket.sh`, and requires `.scratch/<slug>` in subagent prompts.
+- `scripts/kit-init.sh` also writes `docs/agents/domain.md`. It never overwrites either <!-- docs-check: ignore -->
+  doc. For a Matt-written tracker doc it prints `fix: merge in ...`. For an existing
+  CLAUDE.md with no `## Agent skills` block, it prints the block. The project CLAUDE
+  template now carries that block.
+- `tests/test-implement-spec.sh` (new, in `run-all.sh`). It replays implement-spec's git
+  steps (integration branch, a worktree per implementer, claim, done, merge, then
+  integration into main) for local with a remote, local without one, and github with
+  the fake `gh`, plus kit-init's docs.
+- Docs: HOW_WE_WORK sections 3 and 7 (now 170/170 lines), WALKTHROUGH, D18.
+
+**Not verified:**
+- No live `/implement-spec` run by a model. The test proves the mechanics, not that a
+  model follows the tracker doc. Next step: one sandbox run, e.g. `claude -p` with
+  `/implement-spec` on the due-dates fixture, in both modes, and check the claim
+  comments and commits.
+- CI on macOS and Linux runs after the push. Check the Actions tab.
+- Real `gh` is still untested (only the fake).
+
+### B. Codex support: not started
+Plan as in "Next work". Research Codex's mechanisms from primary sources first.
+
+### C. Lauren pass: not started
+Plan as in "Next work". The findings list needs the person's approval before any change.
+
+### Watch out for
+- HOW_WE_WORK is at its 170-line cap, so B and C will need to trim or move text.
+- The file cap is now 38. Prefer extending files (V2_PLAN and tests/ don't count).
+- `refs/tickets/*` lock refs stay after `done`. They're harmless, and
+  `git update-ref -d` removes one.

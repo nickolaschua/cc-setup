@@ -31,6 +31,12 @@ Only list commands that have actually been run and worked.
 - Code map: `graphify-out/GRAPH_REPORT.md`, which a git hook rebuilds. Query it with
   `graphify query "<q>"`.
 
+## Agent skills
+### Issue tracker
+Tickets go through ticket.sh (TRACKER above). See `docs/agents/issue-tracker.md`.
+### Domain docs
+Single-context: `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.
+
 ## No-touch zones
 Agents stop and ask before changing these:
 - Contracts: <path to shared API types / schema>

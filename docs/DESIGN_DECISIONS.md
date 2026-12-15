@@ -106,3 +106,16 @@ graphify's LLM pass over docs stays out: it costs tokens, differs from machine t
 machine, and its INFERRED / "semantically similar" edges are exactly the noise we're
 avoiding. A one-off LLM pass over unstructured material (PDFs, notes) can be run by
 hand into a separate output, never merged.
+
+## D18. Matt's skills get a kit tracker doc; local claims touch only Owner (cap 37 -> 38)
+`/implement-spec` takes every ticket operation from `docs/agents/issue-tracker.md`. So <!-- docs-check: ignore -->
+`kit-init` writes a kit version from `templates/issue-tracker.md`, which routes claim,
+done and block through `ticket.sh`. We don't fork Matt's skill. It's a template file,
+not a heredoc, because people read and edit it. That's the +1 file.
+- **Claims touch only `Owner:`, `done` only `Status:`.** A claim lands on main while
+  `done` lands on the work branch. When both edited Status, every ticket conflicted when
+  the integration branch merged back. This refines D9; it doesn't reverse it.
+- **`done` and `block` check the owner on origin**, because a worktree's copy is stale.
+- **Blockers count as done** on origin or in your own checkout (the integration branch).
+- **No remote: the lock is `refs/tickets/<slug>/<NN>`**, created with `git update-ref`
+  only if the ref is absent. Every worktree shares refs, so a second run is refused.

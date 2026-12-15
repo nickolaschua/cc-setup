@@ -228,35 +228,60 @@ if [ "$CMD" = frontier ] || [ "$TRACKER" = github ]; then
 fi
 
 # ---------------------------------------------------------------- local backend
+# claim and release only touch the Owner line; done and block only the Status line. So a
+# claim pushed to main and a 'done' committed on a work branch (e.g. /implement-spec's
+# integration branch) touch different lines and merge without conflicts.
 case "$CMD" in push|pull) [ "$QUIET" = 1 ] || echo "ticket: TRACKER is local, so tickets already live in .scratch/$SLUG/issues/ (nothing to $CMD)"; exit 0 ;; esac
 ME_SED="$(printf '%s' "$ME" | sed 's/[\/&]/\\&/g')"
-field() { tr -d '\r' < "$1" | grep -E "^\*\*$2:\*\*" | head -1 | sed -E "s/^\*\*[^*]+:\*\*[[:space:]]*//; s/[[:space:]]+$//"; }
+fieldof() { tr -d '\r' | grep -E "^\*\*$1:\*\*" | head -1 | sed -E "s/^\*\*[^*]+:\*\*[[:space:]]*//; s/[[:space:]]+$//"; }
+field() { fieldof "$2" < "$1"; }
 refs() { grep -oE '#[0-9]+|(^|[^0-9])[0-9]{2,3}([^0-9]|$)' | grep -oE '[0-9]+'; }
+REMOTE=0; git remote get-url origin >/dev/null 2>&1 && REMOTE=1
+DEF="$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')"; DEF="${DEF:-main}"
+LOCK="refs/tickets/$SLUG/$NN"   # no remote: every worktree shares refs, so this ref is the claim lock
+
+# owner_now: who owns the ticket now. The lock (no remote), else origin's copy, else this checkout's.
+owner_now() {
+  local t o
+  if [ "$REMOTE" = 0 ]; then o="$(git cat-file -p "$LOCK" 2>/dev/null)" && { printf '%s' "$o"; return; }; fi
+  t="$(ls "$ROOT/.scratch/$SLUG/issues/$NN"-*.md 2>/dev/null | head -1)"
+  if [ "$REMOTE" = 1 ] && [ -n "$t" ]; then
+    git fetch -q origin "$DEF" 2>/dev/null
+    o="$(MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL="*" git show "origin/$DEF:${t#$ROOT/}" 2>/dev/null)" && { printf '%s\n' "$o" | fieldof Owner; return; }
+  fi
+  [ -n "$t" ] && field "$t" Owner
+}
 
 # edit_in <dir>: apply CMD to the ticket inside <dir>. Prints the ticket path; returns 1 if refused.
+# The owner check uses $OWNER when set (see owner_now), else the copy in <dir>.
 edit_in() {
   local dir="$1" t owner ref b
   t="$(ls "$dir/.scratch/$SLUG/issues/$NN"-*.md 2>/dev/null | head -1)"
-  [ -n "$t" ] || { echo "ticket: no ticket $NN in .scratch/$SLUG/issues/" >&2; return 1; }
-  owner="$(field "$t" Owner)"
+  if [ -z "$t" ]; then
+    [ "$dir" = "$ROOT" ] && echo "ticket: no ticket $NN in .scratch/$SLUG/issues/" >&2 \
+      || echo "ticket: no ticket $NN in .scratch/$SLUG/issues/ on origin/$DEF. Fix: commit and push .scratch/$SLUG to origin/$DEF first" >&2
+    return 1
+  fi
+  owner="${OWNER-$(field "$t" Owner)}"
   case "$CMD" in
     release)
       [ "$owner" = "$ME" ] || { echo "ticket: ticket $NN is owned by '${owner:-nobody}', not you; only the owner releases it" >&2; return 1; }
-      sed -i.bak -E 's/^\*\*Owner:\*\*.*/**Owner:** unclaimed/; s/^\*\*Status:\*\*.*/**Status:** ready-for-agent/' "$t" ;;
-    block)
+      sed -i.bak -E 's/^\*\*Owner:\*\*.*/**Owner:** unclaimed/' "$t" ;;
+    block|done)
       case "$owner" in ""|unclaimed|"$ME") ;; *) echo "ticket: ticket $NN is owned by '$owner', not you" >&2; return 1 ;; esac
-      sed -i.bak -E 's/^\*\*Status:\*\*.*/**Status:** blocked/' "$t" ;;
-    done)
-      case "$owner" in ""|unclaimed|"$ME") ;; *) echo "ticket: ticket $NN is owned by '$owner', not you" >&2; return 1 ;; esac
-      sed -i.bak -E 's/^\*\*Status:\*\*.*/**Status:** done/' "$t" ;;
+      sed -i.bak -E "s/^\*\*Status:\*\*.*/**Status:** $( [ "$CMD" = done ] && echo done || echo blocked )/" "$t" ;;
     claim)
       case "$owner" in ""|unclaimed|"$ME") ;; *) echo "ticket: ticket $NN is already claimed by '$owner'. Pick another ticket on the frontier." >&2; return 1 ;; esac
       [ "$(field "$t" Status)" = done ] && { echo "ticket: ticket $NN is already done" >&2; return 1; }
-      for ref in $(field "$t" 'Blocked by' | refs); do
-        b="$(ls "$dir/.scratch/$SLUG/issues/$ref"-*.md 2>/dev/null | head -1)"
-        [ -n "$b" ] && [ "$(field "$b" Status)" = done ] || { echo "ticket: ticket $NN is blocked by $ref, which isn't done yet" >&2; return 1; }
+      for ref in $(field "$t" 'Blocked by' | refs); do   # done here, or in your checkout (e.g. an integration branch)
+        b=0
+        for d in "$dir" "$ROOT"; do
+          f="$(ls "$d/.scratch/$SLUG/issues/$ref"-*.md 2>/dev/null | head -1)"
+          [ -n "$f" ] && [ "$(field "$f" Status)" = done ] && b=1
+        done
+        [ "$b" = 1 ] || { echo "ticket: ticket $NN is blocked by $ref, which isn't done yet" >&2; return 1; }
       done
-      sed -i.bak -E "s/^\*\*Owner:\*\*.*/**Owner:** $ME_SED/; s/^\*\*Status:\*\*.*/**Status:** in-progress/" "$t" ;;
+      sed -i.bak -E "s/^\*\*Owner:\*\*.*/**Owner:** $ME_SED/" "$t" ;;
   esac
   rm -f "$t.bak"
   echo "$t"
@@ -264,19 +289,24 @@ edit_in() {
 
 # 'done' and 'block' edit in place, uncommitted: they belong in the same commit as the work.
 if [ "$CMD" = done ] || [ "$CMD" = block ]; then
+  OWNER="$(owner_now)"
   t="$(edit_in "$ROOT")" || exit 1
   echo "marked $SLUG-$NN $CMD in ${t#$ROOT/} (commit it with your work)"; exit 0
 fi
 
 MSG="chore($SLUG-$NN): $CMD for $ME"
-if ! git remote get-url origin >/dev/null 2>&1; then
-  t="$(edit_in "$ROOT")" || exit 1
+if [ "$REMOTE" = 0 ]; then
+  OWNER="$(owner_now)"; NEW=""
+  if [ "$CMD" = claim ] && [ -z "$(git cat-file -t "$LOCK" 2>/dev/null)" ]; then
+    NEW="$(printf '%s' "$ME" | git hash-object -w --stdin)"
+    if git update-ref "$LOCK" "$NEW" "" 2>/dev/null; then OWNER="$ME"; else NEW=""; OWNER="$(owner_now)"; fi   # lost the race
+  fi
+  if ! t="$(edit_in "$ROOT")"; then [ -n "$NEW" ] && git update-ref -d "$LOCK" "$NEW"; exit 1; fi
+  [ "$CMD" = release ] && git update-ref -d "$LOCK" 2>/dev/null
   git add "$t" && git commit -qm "$MSG" -- "$t" && echo "${CMD}ed $SLUG-$NN for $ME (local commit, no remote)"
   exit 0
 fi
 
-DEF="$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')"
-DEF="${DEF:-main}"
 for attempt in 1 2 3; do
   git fetch -q origin "$DEF" || { echo "ticket: git fetch failed" >&2; exit 1; }
   TMP="$(mktemp -d)"; rmdir "$TMP"

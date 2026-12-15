@@ -83,11 +83,14 @@ in the prompt. It's logged, and in team mode only alice can do it.
 |---|---|
 | Big builds need READY | `build-gate` hook (Workflow, `ralph`, worktree agents) + both Ralph launchers |
 | Small vs big | the agent's judgement (global CLAUDE.md). A big job done by a single agent isn't hook-gated |
-| One owner per ticket | `ticket.sh` (git push race, or earliest claim comment on GitHub) |
+| One owner per ticket | `ticket.sh` (git push race, a git ref lock with no remote, or earliest claim comment on GitHub) |
+| Matt's skills use `ticket.sh` | the tracker doc `kit-init` writes (docs/agents/issue-tracker.md); a model following it, not a hook |
 | Lead-only overrides, contracts first | `build-gate` + `ready-check.sh` |
 | Hotspot files | CODEOWNERS + branch protection (turn it on in GitHub) |
 | Tests not weakened, writer doesn't grade itself | `verifier` agent + human review |
 | Docs and `context.md` match the code | `docs-check.sh` (in ready-check, the verifier, `doctor`, CI) |
 
-`/implement-spec` puts implementers in worktrees, so its runs are normally gated.
+`/implement-spec` puts implementers in worktrees, so its runs are normally gated. Its
+tracker doc tells it to name `.scratch/<slug>` in every implementer prompt, so the hook
+can find the spec, and to claim and finish every ticket with `ticket.sh`.
 Whether the hook sees a given run depends on how Claude creates the worktree.

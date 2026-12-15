@@ -11,6 +11,8 @@
 #  - graphify git hooks: code-only rebuilds, no LLM, no cost. Then a first build.
 #  - Team mode: CHARTER.md and .github/CODEOWNERS from templates, if missing.
 #  - --tracker github: TRACKER line, checks the gh CLI, gitignores the pulled ticket copies.
+#  - docs/agents/issue-tracker.md and domain.md, only if missing: Matt Pocock's skills
+#    (/to-tickets, /implement-spec) read them, so his skills claim and close through ticket.sh.
 set -u
 KIT="${AGENTIC_KIT_HOME:-$HOME/.claude/agentic-kit}"
 LEAD=""; GATE="lite"; TRACKER="local"
@@ -31,6 +33,43 @@ else
   sed -e "s/^MODE: solo/MODE: $( [ -n "$LEAD" ] && echo team || echo solo )/" -e "s/^LEAD:$/LEAD: $LEAD/" \
       -e "s/^GATE_DEFAULT: lite/GATE_DEFAULT: $GATE/" -e "s/^TRACKER: local/TRACKER: $TRACKER/" "$KIT/claude/project/CLAUDE.md.template" > CLAUDE.md
   say "ok    wrote CLAUDE.md (fill in the verified commands and no-touch zones)"
+fi
+
+AGENT_SKILLS="## Agent skills
+### Issue tracker
+Tickets go through ticket.sh (TRACKER above). See \`docs/agents/issue-tracker.md\`.
+### Domain docs
+Single-context: \`GLOSSARY.md\` and \`docs/adr/\`. See \`docs/agents/domain.md\`."
+grep -q '^## Agent skills' CLAUDE.md || { say "note  CLAUDE.md has no '## Agent skills' block; add it so Matt's skills find the tracker:"; printf '%s\n' "$AGENT_SKILLS" | sed 's/^/        /'; }
+
+mkdir -p docs/agents
+if [ -f docs/agents/issue-tracker.md ]; then
+  grep -q 'ticket.sh claim' docs/agents/issue-tracker.md && say "ok    docs/agents/issue-tracker.md already routes through ticket.sh" || {
+    say "note  docs/agents/issue-tracker.md exists (kept). Matt's skills will claim and close tickets without ticket.sh."
+    say "        fix: merge in $KIT/templates/issue-tracker.md (keep its [$TRACKER] lines), or delete yours and re-run kit-init"; }
+else
+  awk -v tr="[$TRACKER]" 'NR==1 && /^<!--/ {c=1} c { if (/-->/) c=0; next }
+    /^\[(local|github)\]/ { if (index($0, tr) == 1) print substr($0, length(tr) + 1); next } { print }' \
+    "$KIT/templates/issue-tracker.md" > docs/agents/issue-tracker.md
+  say "ok    wrote docs/agents/issue-tracker.md (Matt's skills claim and close tickets through ticket.sh)"
+fi
+if [ -f docs/agents/domain.md ]; then
+  grep -q '::' docs/agents/domain.md || say "note  docs/agents/domain.md exists (kept); add: point at code as \`path::Symbol\` so docs-check can verify it"
+else
+  cat > docs/agents/domain.md <<'MD'
+# Domain docs
+
+Single-context: one `GLOSSARY.md` at the root and decisions in `docs/adr/`.
+
+- Before exploring an area, read `GLOSSARY.md` and the ADRs that touch it. If they don't
+  exist, carry on: `/domain-modeling` creates them once a term or decision is settled.
+- Use the glossary's terms in ticket titles, test names and proposals, not synonyms.
+- If your output contradicts an ADR, say so explicitly. Never override one silently.
+- Point at code checkably, in backticks: `src/<file>.ts` or `src/<file>.ts::<Class>::<method>`,
+  never a bare name. `docs-check.sh` fails a doc whose path or symbol no longer exists.
+- Graph facts come from parsing, never from an LLM: see the kit's DESIGN_DECISIONS D17.
+MD
+  say "ok    wrote docs/agents/domain.md"
 fi
 
 touch .gitignore
