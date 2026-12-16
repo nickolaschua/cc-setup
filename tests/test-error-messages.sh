@@ -5,7 +5,9 @@
 set -u
 KIT="$(cd "$(dirname "$0")/.." && pwd)"
 PY=python; python3 -c "" >/dev/null 2>&1 && PY=python3
-out="$($PY - "$KIT"/scripts/*.sh "$KIT"/hooks/scripts/*.sh <<'PY'
+# The heredoc lives in a function: macOS bash 3.2 mis-parses quotes in a heredoc inside $(...).
+scan() {
+$PY - "$@" <<'PY'
 import re, sys
 bad = []
 for path in sys.argv[1:]:
@@ -33,7 +35,8 @@ for path in sys.argv[1:]:
         i += 1
 print("\n".join(bad))
 PY
-)"
+}
+out="$(scan "$KIT"/scripts/*.sh "$KIT"/hooks/scripts/*.sh)"
 if [ -z "$out" ]; then echo "ok   - every error message names its fix"; exit 0; fi
 echo "FAIL - error messages without a fix (add 'fix: <what to do>'):"; echo "$out" | sed 's/^/      /'
 exit 1

@@ -30,6 +30,7 @@ setup() {
   mkdir -p "$R/src/contracts" && echo "export type Todo = { dueDate?: string }" > "$R/src/contracts/todo.ts"
   git -C "$R" add -A && git -C "$R" commit -qm "contracts" && SHA="$(git -C "$R" rev-parse --short HEAD)"
   cp -r "$KIT/tests/fixtures/app/." "$R/"; mkdir -p "$R/.scratch" && cp -r "$FIX" "$R/.scratch/due-dates"
+  mkdir -p "$R/.scratch/due-dates/cold-read"  # git keeps no empty dirs, so the fixture can't carry it
   sed -i.bak "s/CONTRACT_SHA/$SHA/" "$R/.scratch/due-dates/spec.md" && rm -f "$R/.scratch/due-dates/spec.md.bak"
   coldread 01 pass; coldread 02 pass
 }
