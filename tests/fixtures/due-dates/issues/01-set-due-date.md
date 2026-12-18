@@ -11,6 +11,12 @@ via the API, and see it in the todo's JSON.
 
 **Risk:** high
 
+**Urgency:** 2
+
+**Nature:** missing-feature
+
+**Complexity:** 3
+
 **Status:** ready-for-agent
 
 - [ ] POST /todos accepts an optional `dueDate`; a non-`YYYY-MM-DD` or impossible date returns 400

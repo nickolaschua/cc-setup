@@ -115,6 +115,9 @@ def owner_of(i):
 def labels(i): return [l["name"] for l in i.get("labels", [])]
 def closed(i): return i.get("state", "").upper() == "CLOSED"
 
+# Classification travels as labels (urgency:N, nature:X, complexity:N), so it can be changed on GitHub.
+CLASSES = {"urgency": "1 = most urgent, 5 = can wait", "nature": "the direction to tackle it from",
+           "complexity": "1 = fundamental (many layers), 5 = superficial"}
 BLOCK_LINE = re.compile(r"^\*\*Blocked by:\*\*.*$", re.M)
 def render(i):
     body = (i.get("body") or "").replace("\r", "")
@@ -124,9 +127,12 @@ def render(i):
     L = labels(i); o = owner_of(i)
     mode = "HITL" if "ready-for-human" in L else ("AFK" if "ready-for-agent" in L else "")
     risk = "high" if "risk:high" in L else ("low" if "risk:low" in L else "")
+    cls = {k: next((l.split(":", 1)[1] for l in L if l.startswith(k + ":")), "") for k in CLASSES}
     status = "done" if closed(i) else ("blocked" if "blocked" in L else ("in-progress" if o else "ready-for-agent"))
     return (f"# #{i['number']}: {i['title']}\n\n**Issue:** {i['url']}\n\n**Blocked by:** {blocked}\n\n"
-            f"**Owner:** {o or 'unclaimed'}\n\n**Mode:** {mode}\n\n**Risk:** {risk}\n\n**Status:** {status}\n\n{body}\n")
+            f"**Owner:** {o or 'unclaimed'}\n\n**Mode:** {mode}\n\n**Risk:** {risk}\n\n"
+            f"**Urgency:** {cls['urgency']}\n\n**Nature:** {cls['nature']}\n\n**Complexity:** {cls['complexity']}\n\n"
+            f"**Status:** {status}\n\n{body}\n")
 
 def fname(i):
     s = re.sub(r"[^a-z0-9]+", "-", i["title"].lower()).strip("-")[:40] or "ticket"
@@ -166,13 +172,18 @@ if cmd == "push":
         blockers = [f"#{mapping[r]}" if r in mapping else None for r in refs(field(t, "Blocked by"))]
         if None in blockers: die(f"{f}: blocked by a ticket that isn't pushed yet; fix: number tickets blockers-first")
         body = "\n".join(l for l in t.splitlines()
-                         if not l.startswith("# ") and not re.match(r"^\*\*(Owner|Status|Mode|Risk|Blocked by|Issue):\*\*", l, re.I))
+                         if not l.startswith("# ") and not re.match(r"^\*\*(Owner|Status|Mode|Risk|Urgency|Nature|Complexity|Blocked by|Issue):\*\*", l, re.I))
         body = re.sub(r"\n{3,}", "\n\n", body).strip("\n")
         body = f"**Blocked by:** {', '.join(blockers) if blockers else 'None (can start immediately)'}\n\n{body}\n"
         args = ["issue", "create", "--title", title, "--label", f"spec:{slug}"]
         args += ["--label", "ready-for-human" if field(t, "Mode").upper().startswith("HITL") else "ready-for-agent"]
         risk = field(t, "Risk").lower().split(" ")[0] if field(t, "Risk") else ""
         if risk in ("high", "low"): args += ["--label", f"risk:{risk}"]
+        for cname, desc in CLASSES.items():
+            v = field(t, cname).lower().split(" ")[0] if field(t, cname) else ""
+            if not v: continue
+            gh("label", "create", f"{cname}:{v}", "--force", "--description", desc, check=False)
+            args += ["--label", f"{cname}:{v}"]
         with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as tmp:
             tmp.write(body)
         out = gh(*args, "--body-file", tmp.name); os.unlink(tmp.name)

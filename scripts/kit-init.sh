@@ -2,6 +2,7 @@
 # kit-init.sh: set up the current git repo for the agentic kit. Safe to re-run.
 #
 #   kit-init.sh [--team <lead-name>] [--gate lite|full] [--tracker local|github] [--agent claude|codex|both]
+#   With no --tracker, tickets are GitHub issues when origin is on GitHub and gh is logged in, else local files (D21).
 #
 # Steps:
 #  - CLAUDE.md from the project template, only if missing. It never overwrites an
@@ -19,17 +20,25 @@
 #    CLAUDE.md, so the repo's rules live in one file for every agent.
 set -u
 KIT="${AGENTIC_KIT_HOME:-$HOME/.claude/agentic-kit}"
-LEAD=""; GATE="lite"; TRACKER="local"; AGENT="claude"
+LEAD=""; GATE="lite"; TRACKER=""; AGENT="claude"
 while [ $# -gt 0 ]; do
   case "$1" in --team) LEAD="${2:-}"; shift ;; --gate) GATE="${2:-lite}"; shift ;; --tracker) TRACKER="${2:-local}"; shift ;;
     --agent) AGENT="${2:-claude}"; shift ;;
     *) echo "usage: kit-init.sh [--team <lead>] [--gate lite|full] [--tracker local|github] [--agent claude|codex|both]" >&2; exit 2 ;; esac; shift
 done
 case "$AGENT" in claude|codex|both) ;; *) echo "kit-init: unknown --agent. fix: use --agent claude, codex or both" >&2; exit 2 ;; esac
-case "$TRACKER" in local|github) ;; *) echo "kit-init: unknown --tracker. fix: use --tracker local or github (gitlab is planned)" >&2; exit 2 ;; esac
+case "${TRACKER:-local}" in local|github) ;; *) echo "kit-init: unknown --tracker. fix: use --tracker local or github (gitlab is planned)" >&2; exit 2 ;; esac
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "kit-init: not in a git repo. fix: git init (or cd into the repo), then re-run" >&2; exit 2; }
 cd "$ROOT"
 say() { printf '%s\n' "$*"; }
+# Default tracker: GitHub issues when they can work here, else local files (D21).
+if [ -z "$TRACKER" ]; then
+  if ! git remote get-url origin 2>/dev/null | grep -qi 'github\.com'; then
+    TRACKER=local; say "note: tickets are local files: origin isn't a GitHub repo. fix: add a GitHub remote and re-run kit-init, or pass --tracker github"
+  elif ! ${AGENTIC_KIT_GH:-gh} auth status >/dev/null 2>&1; then
+    TRACKER=local; say "note: tickets are local files: the gh CLI is missing or not logged in. fix: install gh (https://cli.github.com), run 'gh auth login', then re-run kit-init"
+  else TRACKER=github; fi
+fi
 
 if [ -f CLAUDE.md ]; then
   grep -qE '^MODE:' CLAUDE.md && say "ok    CLAUDE.md already has MODE" || {
@@ -139,8 +148,7 @@ if [ -n "$LEAD" ]; then
 fi
 if [ "$TRACKER" = github ]; then
   grep -qxF '.scratch/*/issues/' .gitignore || { echo '.scratch/*/issues/' >> .gitignore; say "ok    .gitignore += .scratch/*/issues/ (a copy of the GitHub issues; ticket.sh refreshes it)"; }
-  if ! command -v gh >/dev/null 2>&1; then say "WARN  TRACKER: github needs the gh CLI: https://cli.github.com, then 'gh auth login'"
-  elif ! gh auth status >/dev/null 2>&1; then say "WARN  gh isn't logged in: run 'gh auth login'"
+  if ! ${AGENTIC_KIT_GH:-gh} auth status >/dev/null 2>&1; then say "WARN  TRACKER: github needs the gh CLI, logged in. fix: install it from https://cli.github.com, then 'gh auth login'"
   else say "ok    gh CLI logged in"; fi
 fi
 say "done. Next: commit these files. For a big build, run the readiness-gate skill."

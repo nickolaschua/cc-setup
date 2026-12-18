@@ -16,7 +16,9 @@ are in the kit's `docs/HOW_WE_WORK.md` (sections 2, 3 and 7).
 
 - One feature per directory: `.scratch/<slug>/`. The spec is `.scratch/<slug>/spec.md`.
 - Tickets use the kit's ticket template (`~/.claude/agentic-kit/templates/ticket.md`):
-  `**Blocked by:**`, `**Owner:**`, `**Mode:**`, `**Risk:**` and `**Status:**` lines.
+  `**Blocked by:**`, `**Owner:**`, `**Mode:**`, `**Risk:**`, `**Urgency:**`, `**Nature:**`,
+  `**Complexity:**` and `**Status:**` lines.
+[github]- Urgency, Nature and Complexity are also labels (`urgency:N`, `nature:X`, `complexity:N`): change them on GitHub.
 - A big build needs a READY spec first: `bash ~/.claude/scripts/ready-check.sh <slug>`.
 
 ## When a skill says "publish to the issue tracker"

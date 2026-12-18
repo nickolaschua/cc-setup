@@ -109,6 +109,23 @@ setup; coldread 01 fail
 expect 1 "failed cold read blocks the gate" "verdict is 'fail'"
 teardown
 
+# Classification (D21): every level, every ticket; relabelling keeps the cold read.
+setup; T2="$R/.scratch/due-dates/issues/02-overdue-first.md"; ed '/^\*\*Urgency:\*\*/d' "$T2"
+expect 1 "lite: missing Urgency fails, with the scale" "Urgency must be 1-5.*" --level lite
+teardown
+setup; T2="$R/.scratch/due-dates/issues/02-overdue-first.md"; ed 's/^\*\*Complexity:\*\* 4/**Complexity:** 0/' "$T2"
+expect 1 "Complexity 0 fails" "Complexity must be 1-5"
+teardown
+setup; T2="$R/.scratch/due-dates/issues/02-overdue-first.md"; ed 's/^\*\*Nature:\*\* missing-feature/**Nature:** vibes/' "$T2"
+expect 1 "unknown Nature fails and lists the values" "Nature must be one of: math-error, wrong-assumption"
+teardown
+setup; T2="$R/.scratch/due-dates/issues/02-overdue-first.md"; ed 's/^\*\*Nature:\*\* missing-feature/**Nature:** Wrong-Assumption/' "$T2"
+expect 0 "Nature is case-insensitive" "^READY"
+teardown
+setup; ed 's/^\*\*Urgency:\*\* 2/**Urgency:** 1/; s/^\*\*Complexity:\*\* 3/**Complexity:** 1/' "$R/.scratch/due-dates/issues/01-set-due-date.md"
+expect 0 "relabelling Urgency and Complexity keeps the cold read valid" "^READY"
+teardown
+
 setup; rm "$R/.scratch/due-dates/cold-read/02.md"
 expect 1 "full, <=5 tickets: every ticket needs a cold read" "ticket 02 needs a passing cold read"
 expect 0 "lite: only the high-risk ticket needs one" "^READY" --level lite

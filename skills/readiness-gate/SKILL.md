@@ -64,10 +64,15 @@ Follow Matt Pocock's `to-tickets` slicing rules:
 Write `issues/NN-<name>.md` from `templates/ticket.md`, numbered with blockers first.
 `ready-check.sh` lists any field a ticket is missing for its level.
 
+Classify every ticket by the problem it fixes, using the template's scales: **Urgency**
+(1 = most urgent), **Nature** (the direction to tackle it from) and **Complexity**
+(1 = a fundamental assumption that touches many layers, 5 = a superficial fix). Judge
+Complexity from the code, not the ticket's length, and say why in one line when it's 1 or 2.
+
 Show the person the breakdown: titles, what blocks what, and what each delivers.
 Revise until they approve it. This is the one required human step.
 
-With `TRACKER: github` in the project CLAUDE.md, run `bash ~/.claude/scripts/ticket.sh push <slug>`
+With `TRACKER: github` in the project CLAUDE.md (the default when the repo is on GitHub), run `bash ~/.claude/scripts/ticket.sh push <slug>`
 after approval. Each draft becomes a GitHub issue (labels for spec, Mode and Risk; blockers
 linked), and `issues/` is replaced by a copy named by issue number (`12-*.md`). Cold-read
 those copies. From then on the issues are the source of truth: edit them on GitHub, never

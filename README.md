@@ -54,6 +54,8 @@ bash ~/.claude/scripts/kit-init.sh
 ```
 
 That writes the project's `CLAUDE.md`, installs the git hooks and builds the code map.
+Tickets become GitHub issues if the repo is on GitHub and `gh` is logged in. Otherwise
+they're markdown files in the repo, and `kit-init` tells you why.
 Fill in the project's commands and no-touch zones in `CLAUDE.md`, and commit.
 
 ## Get started
@@ -86,6 +88,17 @@ Big work, get it ready first:
 It grills you one question at a time, writes the spec and tickets into
 `.scratch/<slug>/`, shows you the ticket breakdown to approve, cold-reads the tickets,
 and runs `ready-check.sh`. You approve the breakdown; that's the one required human step.
+
+Every ticket is classified, so you can see where to start and how to attack it:
+
+| Field | Scale |
+|---|---|
+| **Urgency** | 1 (most urgent) to 5 (can wait) |
+| **Nature** | `math-error`, `wrong-assumption`, `misconception`, `unrealistic`, `logic-bug`, `data-issue`, `missing-feature`, `other`: the direction to tackle it from |
+| **Complexity** | 1 (a fundamental assumption that touches many layers) to 5 (a superficial fix) |
+
+On GitHub they're labels (`urgency:2`, `nature:wrong-assumption`, `complexity:1`), so you can
+filter by them and correct them in the UI.
 
 Once it's READY, build it:
 
@@ -133,7 +146,7 @@ can silently break: if Claude Code changes its tool names, the gate would stop f
 
 ```bash
 bash ~/.claude/scripts/kit-init.sh --team "Alice"          # Alice is the lead
-bash ~/.claude/scripts/kit-init.sh --tracker github        # tickets as GitHub issues (needs gh)
+bash ~/.claude/scripts/kit-init.sh --tracker local         # tickets as files, even on a GitHub repo
 ```
 
 - **Contracts first.** The lead commits the API shapes, types, schema and stubs to main
@@ -168,7 +181,7 @@ The full rules are in [docs/HOW_WE_WORK.md](docs/HOW_WE_WORK.md).
 | `ready-check.sh <slug>` | Decides READY. Every FAIL names its fix |
 | `ticket.sh` | `frontier`, `claim`, `release`, `done`, `block`, `push`, `pull`, for local files or GitHub Issues |
 | `docs-check.sh` | Docs can't point at code that's gone. `--diff <base>` also checks the change |
-| `kit-init.sh` | Sets up a repo. `--team`, `--tracker github`, `--agent codex` |
+| `kit-init.sh` | Sets up a repo. `--team`, `--tracker local` or `github`, `--agent codex` |
 | `ralph-afk.sh` / `ralph-afk.ps1` | Runs Ralph unattended, after checking READY |
 
 | Hooks | |
@@ -216,8 +229,8 @@ tested against Codex-shaped input, not against Codex itself yet.
 isn't verified.
 
 **Does GitHub Issues work as the ticket tracker?**
-Experimental. It's tested against a fake `gh`, not real GitHub yet. Local ticket files
-are the default and need no setup.
+It's the default on GitHub repos, but still experimental: it's tested against a fake `gh`,
+not real GitHub yet. `--tracker local` keeps tickets as files in the repo, with no setup.
 
 **Why not a plugin?**
 The hooks need fixed script paths, and the same scripts are called from skills, agents,

@@ -96,6 +96,19 @@ K="$W/init-local"; printf '# Issue tracker: GitHub\nmy edits\n' > "$K/docs/agent
 out="$(init "$K" --tracker github)"
 grep -q "my edits" "$K/docs/agents/issue-tracker.md" && echo "$out" | grep -q "docs/agents/issue-tracker.md exists (kept)" && echo "$out" | grep -q "fix: merge in" \
   && pass "kit-init leaves an existing tracker doc alone and says what to merge" || bad "kit-init overwrote the tracker doc: $out"
+# Default tracker (D21): github when origin is on GitHub and gh is logged in, else local with a note.
+tracker_of() { sed -n 's/^TRACKER: //p' "$1/CLAUDE.md"; }
+K="$W/def-noremote"; git init -q -b main "$K"; cfg "$K" lead; out="$(init "$K")"
+[ "$(tracker_of "$K")" = local ] && echo "$out" | grep -q "^note: tickets are local files: origin isn't a GitHub repo. fix:" \
+  && pass "default tracker: no GitHub remote -> local, and says why" || bad "default no remote: $(tracker_of "$K") / $out"
+K="$W/def-gh"; git init -q -b main "$K"; cfg "$K" lead; git -C "$K" remote add origin https://github.com/acme/app.git; out="$(init "$K")"
+[ "$(tracker_of "$K")" = github ] && grep -qxF '.scratch/*/issues/' "$K/.gitignore" && grep -q "ticket.sh push" "$K/docs/agents/issue-tracker.md" \
+  && pass "default tracker: GitHub remote + gh logged in -> github" || bad "default github: $(tracker_of "$K") / $out"
+K="$W/def-nogh"; git init -q -b main "$K"; cfg "$K" lead; git -C "$K" remote add origin git@github.com:acme/app.git; out="$(FAKE_GH_FAIL=1 init "$K")"
+[ "$(tracker_of "$K")" = local ] && echo "$out" | grep -q "gh CLI is missing or not logged in. fix:" \
+  && pass "default tracker: gh not logged in -> local, and says why" || bad "default no gh: $(tracker_of "$K") / $out"
+K="$W/def-forced"; git init -q -b main "$K"; cfg "$K" lead; git -C "$K" remote add origin https://github.com/acme/app.git; init "$K" --tracker local >/dev/null
+[ "$(tracker_of "$K")" = local ] && pass "--tracker local wins over the GitHub default" || bad "--tracker local ignored: $(tracker_of "$K")"
 K="$W/init-own"; git init -q -b main "$K"; cfg "$K" lead; printf '# Mine\n' > "$K/CLAUDE.md"
 out="$(init "$K")"; echo "$out" | grep -q "## Agent skills" && ! grep -q "Agent skills" "$K/CLAUDE.md" \
   && pass "kit-init prints the Agent skills block for an existing CLAUDE.md" || bad "kit-init Agent skills hint: $out"

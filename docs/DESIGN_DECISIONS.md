@@ -190,3 +190,28 @@ Delete prose that duplicates a check. Every rule has an enforcer.
   - Her "no planning": the gate is deliberate (D2).
 - **Unverified:** whether `AGENTIC_KIT_AFK` reaches hook processes under Codex. It does
   under Claude Code, because hooks inherit the CLI's environment.
+
+## D21. GitHub issues by default; tickets carry Urgency, Nature and Complexity
+**Default tracker.** `kit-init` without `--tracker` picks GitHub issues when `origin` is on
+GitHub and `gh` is logged in, and local files otherwise. The fallback prints a `note:` that
+says why and how to switch. Issues are where people already look, comment and triage. A
+weekend repo with no remote, or a machine without `gh`, still works with no setup. This
+changes D9's default. It doesn't change D16: the gate still only reads ticket files.
+
+**Classification, on every ticket at every level:**
+- **Urgency** 1–5, 1 = most urgent. It's for the person ordering the work. Agents don't
+  sort by it.
+- **Nature**: the direction to tackle it from: `math-error`, `wrong-assumption`,
+  `misconception`, `unrealistic`, `logic-bug`, `data-issue`, `missing-feature`, `other`.
+  A closed list, so labels can't drift and `ready-check` can check them.
+- **Complexity** 1–5, 1 = fundamental (an assumption that changes many layers),
+  5 = superficial. The scale runs the opposite way to most, by choice: 1 is the hard end,
+  like Urgency.
+
+On GitHub they're labels (`urgency:N`, `nature:X`, `complexity:N`), so they can be changed in
+the UI and `ticket.sh pull` brings them back. Like Owner and Status (D4), they're left out of
+the cold-read hash: correcting a label shouldn't force a new cold read.
+
+**Not yet:** routing low-complexity tickets to `/implement-spec` or subagents automatically.
+The labels need checking against real tickets first, and fixes need a regression suite
+behind them before anything runs unattended on that basis.

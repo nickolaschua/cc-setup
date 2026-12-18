@@ -30,9 +30,12 @@ out="$(cd "$R" && bash "$T" push due-dates 2>&1)"; rc=$?
   && pass "drafts are replaced by pulled copies named by issue number" || { bad "pulled files"; ls "$I"; }
 [ "$(db 'd["issues"][1]["body"].splitlines()[0]')" = "**Blocked by:** #1" ] && pass "blockers are rewritten to issue numbers" || bad "blocker mapping: $(db 'd["issues"][1]["body"][:80]')"
 [ "$(db 'd["issues"][1]["blockedBy"]')" = "[1]" ] && pass "native GitHub dependency is set too" || bad "native dependency"
-[ "$(db 'sorted(d["issues"][0]["labels"])')" = "['ready-for-agent', 'risk:high', 'spec:due-dates']" ] && pass "Mode and Risk become labels" || bad "labels: $(db 'd["issues"][0]["labels"]')"
+[ "$(db 'sorted(d["issues"][0]["labels"])')" = "['complexity:3', 'nature:missing-feature', 'ready-for-agent', 'risk:high', 'spec:due-dates', 'urgency:2']" ] && pass "Mode, Risk, Urgency, Nature and Complexity become labels" || bad "labels: $(db 'd["issues"][0]["labels"]')"
 grep -q '^\*\*Owner:\*\* unclaimed' "$I/1-set-and-clear-a-due-date.md" && grep -q '^\*\*Risk:\*\* high' "$I/1-set-and-clear-a-due-date.md" \
   && grep -q '^\*\*Blocked by:\*\* #1' "$I/2-overdue-todos-listed-first.md" && pass "pulled tickets use the same fields as local ones" || bad "rendered fields"
+grep -q '^\*\*Urgency:\*\* 2$' "$I/1-set-and-clear-a-due-date.md" && grep -q '^\*\*Nature:\*\* missing-feature$' "$I/1-set-and-clear-a-due-date.md" \
+  && grep -q '^\*\*Complexity:\*\* 3$' "$I/1-set-and-clear-a-due-date.md" && [ "$(grep -c '^\*\*Urgency:' "$I/1-set-and-clear-a-due-date.md")" = 1 ] \
+  && pass "classification labels come back as fields, once" || bad "classification not rendered: $(grep -E 'Urgency|Nature|Complexity' "$I"/1-*.md)"
 
 out="$(cd "$R" && bash "$RC" due-dates --no-write 2>&1)"
 echo "$out" | grep -q "tickets refreshed from github" && echo "$out" | grep -q "needs a passing cold read" && ! echo "$out" | grep -qE "Blocked by|Mode must|Risk must|doesn't exist" \
@@ -44,6 +47,9 @@ for f in "$I"/*.md; do n="$(basename "$f" | cut -d- -f1)"; printf 'verdict: pass
 
 as alice claim due-dates 1 >/dev/null; [ $? -eq 0 ] && grep -q '^\*\*Owner:\*\* alice' "$I/1-set-and-clear-a-due-date.md" && pass "alice claims #1 (a claim comment)" || bad "alice claim"
 (cd "$R" && bash "$RC" due-dates --no-write --quiet >/dev/null 2>&1) && pass "claiming doesn't make the cold read stale" || bad "claim invalidated the cold read"
+$AGENTIC_KIT_GH issue edit 1 --add-label urgency:1 --remove-label urgency:2 >/dev/null   # someone re-triages on GitHub
+(cd "$R" && bash "$RC" due-dates --no-write --quiet >/dev/null 2>&1) && grep -q '^\*\*Urgency:\*\* 1$' "$I/1-set-and-clear-a-due-date.md" \
+  && pass "relabelling on GitHub flows back and keeps the cold read valid" || bad "relabel: $(grep Urgency "$I"/1-*.md)"
 out="$(as bob claim due-dates 1)"; [ $? -eq 1 ] && echo "$out" | grep -q "already claimed by 'alice'" && pass "bob can't take alice's ticket" || bad "bob stole #1: $out"
 out="$(as bob claim due-dates 2)"; [ $? -eq 1 ] && echo "$out" | grep -q "blocked by #1" && pass "bob can't claim #2 while #1 is open" || bad "blocked claim: $out"
 out="$(as bob release due-dates 1)"; [ $? -eq 1 ] && pass "only the owner can release" || bad "bob released alice's ticket"

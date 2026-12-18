@@ -13,7 +13,7 @@ bash bootstrap/verify.sh             # check it worked
 ```bash
 bash ~/.claude/scripts/kit-init.sh                 # solo
 bash ~/.claude/scripts/kit-init.sh --team "Alice"  # team: Alice is the lead
-bash ~/.claude/scripts/kit-init.sh --tracker github # tickets as GitHub issues (needs gh)
+bash ~/.claude/scripts/kit-init.sh --tracker local  # tickets as files (default: GitHub issues if the repo is on GitHub and gh is logged in)
 bash ~/.claude/scripts/kit-init.sh --agent codex    # also writes AGENTS.md (points Codex at CLAUDE.md)
 ```
 

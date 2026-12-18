@@ -32,7 +32,7 @@ sha256() {
 # ticking a ticket must not invalidate its cold read; editing what it asks for must.
 ticket_hash() {
   tr -d '\r' < "$1" \
-    | grep -vE '^\*\*(Owner|Status):\*\*' \
+    | grep -vE '^\*\*(Owner|Status|Urgency|Nature|Complexity):\*\*' \
     | sed -E 's/^([[:space:]]*)- \[[xX ]\]/\1- [ ]/' \
     | sha256
 }
@@ -175,6 +175,7 @@ fi
 
 # ---- tickets ----
 TICKETS=""; N=0; HIGH=""
+NATURES="math-error|wrong-assumption|misconception|unrealistic|logic-bug|data-issue|missing-feature|other"   # templates/ticket.md lists them too
 if [ ! -d "$ISSUES" ] || [ -z "$(ls "$ISSUES"/[0-9]*.md 2>/dev/null)" ]; then
   fail "no tickets in .scratch/$SLUG/issues/" "split the spec into NN-<name>.md tracer-bullet tickets (templates/ticket.md)"
 else
@@ -183,6 +184,9 @@ else
     [ -n "$(field "$t" 'Blocked by')" ] || fail "$b: no '**Blocked by:**'" "list blocking tickets, or 'None (can start immediately)'"
     grep -qE '^\*\*Owner:\*\*' "$t" || fail "$b: no '**Owner:**' line" "add '**Owner:** unclaimed'"
     grep -qE '^[[:space:]]*- \[[ xX]\]' "$t" || fail "$b: no acceptance criteria" "add '- [ ] ...' checkboxes"
+    case "$(field "$t" Urgency | cut -d' ' -f1)" in [1-5]) ;; *) fail "$b: Urgency must be 1-5" "set '**Urgency:** N', 1 = most urgent, 5 = can wait (github: label urgency:N)" ;; esac
+    case "$(field "$t" Complexity | cut -d' ' -f1)" in [1-5]) ;; *) fail "$b: Complexity must be 1-5" "set '**Complexity:** N', 1 = fundamental (many layers), 5 = superficial (github: label complexity:N)" ;; esac
+    case "|$NATURES|" in *"|$(field "$t" Nature | cut -d' ' -f1 | tr 'A-Z' 'a-z')|"*) ;; *) fail "$b: Nature must be one of: ${NATURES//|/, }" "set '**Nature:** <one of them>', the direction to tackle it from (github: label nature:<value>)" ;; esac
     if [ "$LEVEL" = full ]; then
       case "$(field "$t" Mode | cut -d' ' -f1 | tr 'a-z' 'A-Z')" in AFK|HITL) ;; *) fail "$b: Mode must be AFK or HITL" "set '**Mode:** AFK' or HITL (github: label ready-for-agent or ready-for-human)" ;; esac
       case "$(field "$t" Risk | cut -d' ' -f1 | tr 'A-Z' 'a-z')" in low|high) ;; *) fail "$b: Risk must be low or high" "set '**Risk:** low' or high (github: label risk:low or risk:high)" ;; esac

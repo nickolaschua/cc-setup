@@ -120,8 +120,8 @@ Set `MODE: team` and `LEAD: <git user.name>` in the project CLAUDE.md
 1. **Contracts first.** Nobody builds in parallel until the lead's contracts commit is
    on main. The gate checks for it.
 2. **Claim tickets with `ticket.sh`**: `claim`, `release`, `done`, `block`, and
-   `frontier` to list what's startable. It works the same for both trackers
-   (`TRACKER:` in the project CLAUDE.md):
+   `frontier` to list what's startable. Same commands for both trackers (`TRACKER:` in
+   the project CLAUDE.md; github when the repo is on GitHub and `gh` is logged in, D21):
    - **local:** tickets are files in `.scratch/<slug>/issues/`. A claim is pushed to
      main, and the first push wins. A claim sets only `Owner:` and `done` only `Status:`,
      so work branches merge back cleanly. With no remote, a claim locks a git ref.
