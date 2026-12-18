@@ -59,6 +59,30 @@ Assert ($log -match 'LIMIT HIT') 'integration: limit detected'
 Assert ($log -match 'relaunching iteration 1') 'integration: relaunched same iteration after reset'
 Assert ($log -match 'RUN COMPLETE') 'integration: run completed after resume'
 
+# --- integration: -Agent codex runs 'codex exec ... -' with the prompt on stdin ---
+Remove-Item (Join-Path $tmp 'calls.txt'), (Join-Path $tmp '.scratch\demo\ralph.log') -ErrorAction SilentlyContinue
+$resetEpoch = [DateTimeOffset]::Now.ToUnixTimeSeconds() + 2
+$cstub = Join-Path $tmp 'codex-stub.ps1'
+@"
+Set-Content (Join-Path '$tmp' 'codex-args.txt') (`$args -join ' ')
+Set-Content (Join-Path '$tmp' 'codex-stdin.txt') ((@(`$input) -join "``n"))
+Set-Content (Join-Path '$tmp' 'codex-env.txt') "afk=`$env:AGENTIC_KIT_AFK"
+`$cnt = Join-Path '$tmp' 'calls.txt'
+if (-not (Test-Path `$cnt)) { Set-Content `$cnt '1'; Write-Output "You've hit your usage limit. resetsAt: $resetEpoch"; exit 1 }
+Write-Output 'RALPH_STATUS: COMPLETE'
+exit 0
+"@ | Set-Content $cstub -Encoding utf8
+& $scriptPath -ProjectDir $tmp -Slug demo -Agent codex -ReadyCheck $readyOk -ClaudeCmd $cstub -SkipGuardCheck -GraceSeconds 1 -MaxIterations 3 | Out-Null
+Assert ($LASTEXITCODE -eq 0) 'codex: limit, rerun, exits 0 on COMPLETE'
+$cargs = Get-Content (Join-Path $tmp 'codex-args.txt') -Raw
+Assert ($cargs -match '^exec --sandbox workspace-write .*-\s*$') "codex: runs 'codex exec --sandbox workspace-write ... -'"
+Assert ((Get-Content (Join-Path $tmp 'codex-stdin.txt') -Raw) -match 'RALPH_STATUS') 'codex: the prompt goes on stdin'
+Assert ((Get-Content (Join-Path $tmp 'codex-env.txt') -Raw) -match 'afk=1') 'launcher sets AGENTIC_KIT_AFK=1 (the guard blocks no-touch edits)'
+$env:CODEX_HOME = Join-Path $tmp 'nocodex'
+& $scriptPath -ProjectDir $tmp -Slug demo -Agent codex -ReadyCheck $readyOk -ClaudeCmd $cstub | Out-Null
+Assert ($LASTEXITCODE -eq 2) 'codex: refuses without the guard in ~/.codex/hooks.json (exit 2)'
+Remove-Item Env:CODEX_HOME
+
 # --- integration: preflight refusals ---
 $tmp2 = Join-Path ([IO.Path]::GetTempPath()) ("ralph-afk-test-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Path $tmp2 -Force | Out-Null

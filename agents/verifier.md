@@ -16,9 +16,11 @@ INPUT:
 
 PROTOCOL:
 1. Restate the acceptance criteria from the ticket file itself, not from a summary.
-2. **Read test changes first:** `git diff <range> -- '*test*' '*spec*' '__tests__'`.
-   Flag any of these:
-   - a weakened, deleted or skipped assertion or test (`.skip`, `xit`, `@Ignore`, `t.Skip`)
+2. **Run `bash ~/.claude/scripts/docs-check.sh --diff <base>` first.** It FAILs deleted
+   tests, added skip markers, dependency changes with no `dep:` reason and banned APIs.
+   Any FAIL is NOT-VERIFIED. Then **read the test changes** for what it can't see:
+   `git diff <range> -- '*test*' '*spec*' '__tests__'`. Flag any of these:
+   - a weakened assertion
    - snapshots rewritten wholesale
    - an expected value edited to match new behaviour without the ticket asking for it
    - a lowered coverage, lint or type threshold
@@ -27,12 +29,13 @@ PROTOCOL:
    Any of these is NOT-VERIFIED unless the ticket explicitly asks for it.
 3. Then read the code diff. Does it match the ticket, and only the ticket? Check for:
    - scope creep
-   - new dependencies
    - edits in no-touch zones (`context.md`)
    - contract changes
    - secrets
    - leftover debug output or TODOs
-4. Re-run every verification command from `context.md` and every claimed command
+4. Run `bash ~/.claude/scripts/docs-check.sh`. Any FAIL (a doc naming code that the
+   change moved or removed) is a finding to fix in this change.
+   Re-run every verification command from `context.md` and every claimed command
    yourself. Capture the key output lines. If you can't run a command, the work is
    NOT verified. Say why.
 5. Go through the criteria one by one: point to the diff and the passing output

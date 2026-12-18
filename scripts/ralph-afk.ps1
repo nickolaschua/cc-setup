@@ -2,7 +2,7 @@
 <#
 ralph-afk.ps1: limit-aware Ralph AFK launcher (cc-setup v2 agentic kit)
 
-Runs bounded headless Ralph iterations (claude -p) over the AFK tickets of a READY
+Runs bounded headless Ralph iterations (claude -p, or codex exec with -Agent codex) over the AFK tickets of a READY
 spec in .scratch/<slug>/. When the Claude usage limit is hit, it parses the reset
 time from the error output, sleeps until the reset (plus a grace period), and
 relaunches a FRESH iteration. The tickets and progress.md are the only memory
@@ -17,6 +17,11 @@ Typical detached launch (from an interactive Claude session or any terminal):
 
 Watch progress:  Get-Content <repo>\.scratch\<slug>\ralph.log -Tail 20 -Wait
 
+Codex (-Agent codex): each iteration is 'codex exec --sandbox <CodexSandbox>
+--dangerously-bypass-hook-trust -' with the prompt on stdin, so the kit's hooks run without a
+stored /hooks trust; the preflight checks they're in ~/.codex/hooks.json. Codex has no
+--max-turns, so the iteration and wall-clock caps bound the run.
+
 Exit codes: 0 complete/budget done · 1 repeated failures · 2 preflight failed
             3 wall-clock cap · 4 all tasks blocked
 #>
@@ -30,7 +35,9 @@ param(
   [double]$MaxHours = 12,
   [int]$GraceSeconds = 120,
   [int]$ProbeMinutes = 15,
-  [string]$ClaudeCmd = "claude",   # test seam: point at a stub
+  [ValidateSet('claude','codex')][string]$Agent = 'claude',
+  [string]$CodexSandbox = 'workspace-write',
+  [string]$ClaudeCmd = "",         # the agent CLI (default: claude or codex); test seam: point at a stub
   [switch]$SkipGuardCheck          # test seam: bypass guard-hook + power checks
 )
 
@@ -99,15 +106,31 @@ else {
   if ($LASTEXITCODE -ne 0) { $fail += "spec '$Slug' is NOT READY - Ralph only builds READY specs: $($rc.Trim())" }
 }
 if (-not (Test-Path (Join-Path $ProjectDir '.git')))   { $fail += 'not a git repository' }
-if (-not (Get-Command $ClaudeCmd -ErrorAction SilentlyContinue)) { $fail += "claude not found on PATH ($ClaudeCmd)" }
+if (-not $ClaudeCmd) { $ClaudeCmd = $Agent }
+# One headless run of the chosen agent. -Probe: a cheap "are we still limited?" call.
+function Invoke-Agent { param([string]$Prompt, [switch]$Probe)
+  if ($Agent -eq 'codex') {
+    if ($Probe) { $Prompt | & $ClaudeCmd exec --sandbox read-only - 2>&1 | Out-String }
+    else { $Prompt | & $ClaudeCmd exec --sandbox $CodexSandbox --dangerously-bypass-hook-trust - 2>&1 | Out-String }
+  } elseif ($Probe) { & $ClaudeCmd -p $Prompt --max-turns 1 2>&1 | Out-String }
+  else { & $ClaudeCmd -p $Prompt --dangerously-skip-permissions --max-turns $MaxTurns 2>&1 | Out-String }
+}
+if (-not (Get-Command $ClaudeCmd -ErrorAction SilentlyContinue)) { $fail += "$Agent not found on PATH ($ClaudeCmd)" }
 if (Test-Path (Join-Path $ProjectDir '.git')) {
   $dirty = (git -C $ProjectDir status --porcelain 2>$null | Where-Object { $_ -notmatch "ralph.log$" }) | Out-String
   if ($dirty.Trim()) { $fail += 'uncommitted changes present - commit or stash before an AFK run (contract: never start over clobber-able work)' }
 }
 if (-not $SkipGuardCheck) {
-  $settings = Join-Path $HOME '.claude\settings.json'
+  if ($Agent -eq 'codex') {
+    $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
+    $settings = Join-Path $codexHome 'hooks.json'
+    $why = 'refusing an unattended codex run without it (run bootstrap/install.sh --apply --agent codex)'
+  } else {
+    $settings = Join-Path $HOME '.claude\settings.json'
+    $why = 'refusing --dangerously-skip-permissions without it (run bootstrap/install.sh --apply)'
+  }
   $guardOk = (Test-Path $settings) -and ((Get-Content $settings -Raw) -match 'dangerous-command-guard')
-  if (-not $guardOk) { $fail += 'dangerous-command-guard hook not registered in ~/.claude/settings.json - refusing --dangerously-skip-permissions without it (see kit hooks/settings.example.json)' }
+  if (-not $guardOk) { $fail += "dangerous-command-guard hook not registered in $settings - $why" }
 }
 if ($fail.Count -gt 0) {
   foreach ($f in $fail) { Write-RalphLog "PREFLIGHT FAIL: $f" }
@@ -136,17 +159,18 @@ End your output with EXACTLY ONE final line, nothing after it:
 RALPH_STATUS: CONTINUE | RALPH_STATUS: COMPLETE | RALPH_STATUS: BLOCKED
 '@
 
+$env:AGENTIC_KIT_AFK = '1'   # the guard blocks (not just warns) no-touch edits: nobody is there to ask
 $deadline = (Get-Date).AddHours($MaxHours)
 $iter = 1
 $consecFail = 0
-Write-RalphLog "RUN START project=$ProjectDir slug=$Slug maxIterations=$MaxIterations maxTurns=$MaxTurns maxHours=$MaxHours"
+Write-RalphLog "RUN START agent=$Agent project=$ProjectDir slug=$Slug maxIterations=$MaxIterations maxTurns=$MaxTurns maxHours=$MaxHours"
 
 while ($iter -le $MaxIterations) {
   if ((Get-Date) -gt $deadline) { Write-RalphLog "STOP: wall-clock cap ($MaxHours h) reached"; exit 3 }
 
   $prompt = $workerPromptTemplate.Replace('{ITER}', "$iter").Replace('{MAX}', "$MaxIterations").Replace('{SLUG}', $Slug)
   Write-RalphLog "ITER $iter/$MaxIterations starting"
-  $out = & $ClaudeCmd -p $prompt --dangerously-skip-permissions --max-turns $MaxTurns 2>&1 | Out-String
+  $out = Invoke-Agent $prompt
   $code = $LASTEXITCODE
   if ($script:LogFile) { Add-Content -Path $script:LogFile -Value $out -Encoding utf8 }
 
@@ -163,7 +187,7 @@ while ($iter -le $MaxIterations) {
       while ($true) {
         Start-Sleep -Seconds ($ProbeMinutes * 60)
         if ((Get-Date) -gt $deadline) { Write-RalphLog "STOP: wall-clock cap while waiting on limit"; exit 3 }
-        $null = & $ClaudeCmd -p "Reply with the single word OK." --max-turns 1 2>&1 | Out-String
+        $null = Invoke-Agent "Reply with the single word OK." -Probe
         if ($LASTEXITCODE -eq 0) { Write-RalphLog "limit lifted (probe OK)"; break }
         Write-RalphLog "still limited"
       }

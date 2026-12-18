@@ -29,6 +29,14 @@ T="$(mktemp -d)"; git -C "$T" init -q 2>/dev/null
 printf '{"tool_name":"Agent","tool_input":{"subagent_type":"general-purpose","isolation":"worktree","prompt":"x"}}' \
   | CLAUDE_PROJECT_DIR="$T" bash "$GATE" >/dev/null 2>&1
 [ $? -eq 2 ] && ok "build-gate blocks an ungated worktree agent (offline)" || fail "build-gate did NOT block a fake gated call"
+if for_agent codex; then
+  printf '{"tool_name":"spawn_agent","tool_input":{"agent_type":"worker","message":"x"}}' | CLAUDE_PROJECT_DIR="$T" bash "$GATE" >/dev/null 2>&1
+  [ $? -eq 2 ] && ok "build-gate blocks an ungated Codex worker (offline)" || fail "build-gate did NOT block a fake Codex worker spawn"
+  py "$KIT_DIR/bootstrap/lib/hooks.py" check "$CODEX_DIR/hooks.json" "$(native_path "$HOOK_DIR")" codex >/dev/null 2>&1 \
+    && ok "Codex hooks registered. Codex runs them only once trusted: check /hooks in codex" \
+    || fail "Codex hooks not registered: install.sh --apply --agent codex"
+  info "--live tests Claude Code only. After a Codex update, check /hooks still lists the 4 kit hooks as trusted."
+fi
 if [ "$LIVE" = 1 ]; then
   if ! have claude; then warn "--live needs the claude CLI"
   else
@@ -66,6 +74,8 @@ if [ -f "$ROOT/graphify-out/graph.json" ]; then
   case "$head" in "") ;; "${built:-none}"*) ok "graph is current" ;; *) warn "graph may be stale (built ${built:-?}, HEAD ${head:0:8}); run graphify update ." ;; esac
 else warn "no graphify-out/ (run kit-init.sh)"; fi
 grep -qs graphify "$ROOT/.git/hooks/post-commit" && ok "graphify git hook installed" || warn "graphify git hook missing (run kit-init.sh)"
+dcs="$(cd "$ROOT" && bash "$CLAUDE_DIR/scripts/docs-check.sh" --quiet 2>&1 | tail -1)"
+case "$dcs" in *" 0 FAIL"*) ok "${dcs#docs-check: }" ;; "") ok "docs-check: nothing to check" ;; *) warn "$dcs (details: docs-check.sh)" ;; esac
 for d in "$ROOT"/.scratch/*/; do
   [ -d "$d" ] || continue; s="$(basename "$d")"
   (cd "$ROOT" && bash "$CLAUDE_DIR/scripts/ready-check.sh" "$s" --quiet --no-write >/dev/null 2>&1) && ok "spec $s: READY" || info "spec $s: not ready"

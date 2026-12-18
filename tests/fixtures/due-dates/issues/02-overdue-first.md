@@ -11,6 +11,12 @@ then dated todos by due date, then undated ones by creation time.
 
 **Risk:** low
 
+**Urgency:** 3
+
+**Nature:** missing-feature
+
+**Complexity:** 4
+
 **Status:** ready-for-agent
 
 - [ ] Ordering matches the spec for a mixed list

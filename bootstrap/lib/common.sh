@@ -9,6 +9,11 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP_DIR="$CLAUDE_DIR/backups/agentic-kit-$STAMP"
 KIT_HOME="$CLAUDE_DIR/agentic-kit"          # templates + docs the skills point at
 HOOK_DIR="$CLAUDE_DIR/hooks/agentic-kit"
+CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"     # Codex: hooks.json, agents/, AGENTS.md
+AGENTS_SKILLS="$HOME/.agents/skills"        # Codex's user skills folder
+# Which agents the kit was installed for (claude, codex or both), written by install.sh.
+kit_agents() { cat "$KIT_HOME/agents" 2>/dev/null || echo claude; }
+for_agent() { case " $(kit_agents) " in *" $1 "*|*" both "*) return 0 ;; *) return 1 ;; esac; }
 
 # ---- pinned dependencies (bump deliberately; record the date) ----
 MATT_SKILLS_URL="https://github.com/mattpocock/skills.git"
@@ -20,7 +25,7 @@ GRAPHIFY_VERSION="0.9.128"                  # pinned 2026-12-08 (PyPI)
 # ---- what this kit installs ----
 KIT_SKILLS="readiness-gate review codex-executor"
 KIT_AGENTS="cold-reader verifier ralph"
-KIT_SCRIPTS="ready-check.sh claim.sh kit-init.sh ralph-afk.sh ralph-afk.ps1 codex-write-fix.sh"
+KIT_SCRIPTS="ready-check.sh ticket.sh docs-check.sh kit-init.sh ralph-afk.sh ralph-afk.ps1 codex-write-fix.sh"
 KIT_HOOKS="build-gate.sh spend-warn.sh dangerous-command-guard.sh session-log.sh"
 KIT_WORKFLOWS="ralph.workflow.js"
 # v1 (GSD-first) names, removed by uninstall.sh and flagged by doctor.sh

@@ -2,23 +2,26 @@
 # ready-check.sh: the readiness gate check for cc-setup v2. It is deterministic
 # and calls no LLM.
 #
-#   ready-check.sh <slug> [--level lite|full] [--team|--solo] [--no-write] [--quiet]
+#   ready-check.sh <slug> [--level lite|full] [--team|--solo] [--no-write] [--quiet] [--offline]
 #   ready-check.sh --hash <ticket.md>     print a ticket's content hash
 #
 # Checks .scratch/<slug>/ in the current git repo. It is READY when all of these hold:
 #   spec.md     has the required sections and an empty "Open Questions"
-#   context.md  has at least one verified command with proof
+#   context.md  has at least one verified command with proof, and every code path or
+#               path::Symbol it names exists (docs-check.sh)
 #   issues/     every ticket has acceptance criteria and Blocked by / Owner
 #               (plus Mode / Risk at the full level)
 #   cold-read/  required tickets have a passing cold read whose hash matches the ticket
 #   team mode   the spec names a contracts commit that is on the main branch
 #
+# TRACKER: github (project CLAUDE.md): it first refreshes issues/ from GitHub with
+# 'ticket.sh pull'; --offline skips that and checks the last pulled copy.
 # On success it writes .scratch/<slug>/READY (unless --no-write).
 # Exit codes: 0 ready, 1 not ready, 2 usage error.
 # Every failure prints the check that failed and how to fix it.
 set -u
 
-die_usage() { echo "usage: ready-check.sh <slug> [--level lite|full] [--team|--solo] [--no-write] [--quiet] | --hash <file>" >&2; exit 2; }
+die_usage() { echo "usage: ready-check.sh <slug> [--level lite|full] [--team|--solo] [--no-write] [--quiet] [--offline] | --hash <file>" >&2; exit 2; }
 
 sha256() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -d' ' -f1
@@ -29,7 +32,7 @@ sha256() {
 # ticking a ticket must not invalidate its cold read; editing what it asks for must.
 ticket_hash() {
   tr -d '\r' < "$1" \
-    | grep -vE '^\*\*(Owner|Status):\*\*' \
+    | grep -vE '^\*\*(Owner|Status|Urgency|Nature|Complexity):\*\*' \
     | sed -E 's/^([[:space:]]*)- \[[xX ]\]/\1- [ ]/' \
     | sha256
 }
@@ -58,12 +61,12 @@ field() { strip "$1" | grep -iE "^\*\*$2:\*\*" | head -1 | sed -E "s/^\*\*[^*]+:
 [ $# -ge 1 ] || die_usage
 if [ "$1" = "--hash" ]; then [ -f "${2:-}" ] || die_usage; ticket_hash "$2"; exit 0; fi
 
-SLUG=""; LEVEL=""; MODE=""; WRITE=1; QUIET=0
+SLUG=""; LEVEL=""; MODE=""; WRITE=1; QUIET=0; OFFLINE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --level) LEVEL="${2:-}"; shift ;;
     --team) MODE=team ;; --solo) MODE=solo ;;
-    --no-write) WRITE=0 ;; --quiet) QUIET=1 ;;
+    --no-write) WRITE=0 ;; --quiet) QUIET=1 ;; --offline) OFFLINE=1 ;;
     -*) die_usage ;;
     *) [ -z "$SLUG" ] && SLUG="$1" || die_usage ;;
   esac; shift
@@ -95,7 +98,14 @@ if [ -z "$MODE" ]; then
   MODE="$( [ -f "$PROJ" ] && grep -iE '^MODE:' "$PROJ" | head -1 | sed -E 's/^[^:]+:[[:space:]]*//' | tr -d '\r ' | tr 'A-Z' 'a-z')"
   MODE="${MODE:-solo}"
 fi
-[ "$QUIET" = 1 ] || echo "== ready-check: $SLUG (level: $LEVEL, mode: $MODE) =="
+TRACKER="$( [ -f "$PROJ" ] && grep -iE '^TRACKER:' "$PROJ" | head -1 | sed -E 's/^[^:]+:[[:space:]]*//' | tr -d '\r ' | tr 'A-Z' 'a-z')"
+TRACKER="${TRACKER:-local}"
+[ "$QUIET" = 1 ] || echo "== ready-check: $SLUG (level: $LEVEL, mode: $MODE, tracker: $TRACKER) =="
+if [ "$TRACKER" != local ] && [ "$OFFLINE" = 0 ]; then
+  if out="$(cd "$ROOT" && bash "$(dirname "$0")/ticket.sh" pull "$SLUG" --quiet 2>&1)"; then ok "tickets refreshed from $TRACKER"
+  else fail "couldn't refresh tickets from $TRACKER: $(echo "$out" | head -1 | sed 's/^ticket: //')" \
+    "$(echo "$out" | grep -m1 'fix:' | sed 's/^[[:space:]]*fix:[[:space:]]*//')${out:+ (or check the last pulled copy with --offline)}"; fi
+fi
 
 # ---- spec.md ----
 if [ ! -f "$SPEC" ]; then
@@ -149,6 +159,12 @@ else
   if [ "$rows" -lt 1 ]; then
     fail "context.md has no verified command with proof" "run the test/build commands and record command + trimmed output in the Verified Commands table"
   else ok "context.md: $rows verified command(s)"; fi
+  if dc="$(cd "$ROOT" && bash "$(dirname "$0")/docs-check.sh" --files "${CTX#$ROOT/}" --quiet --no-update 2>&1)"; then
+    ok "context.md: its code references exist"
+  else
+    fail "context.md points at code that doesn't exist: $(echo "$dc" | grep -m1 '^FAIL' | sed -E 's/^FAIL[[:space:]]+[^ ]+ //')" \
+      "update the Code Map / No-touch Zones to match the code (all of them: docs-check.sh --files ${CTX#$ROOT/}; just changed code? graphify update .)"
+  fi
   if [ "$LEVEL" = full ]; then
     for s in "Glossary and ADRs" "No-touch Zones"; do
       has_section "$CTX" "$s" && [ -n "$(section "$CTX" "$s" | tr -d '[:space:]')" ] \
@@ -159,6 +175,7 @@ fi
 
 # ---- tickets ----
 TICKETS=""; N=0; HIGH=""
+NATURES="math-error|wrong-assumption|misconception|unrealistic|logic-bug|data-issue|missing-feature|other"   # templates/ticket.md lists them too
 if [ ! -d "$ISSUES" ] || [ -z "$(ls "$ISSUES"/[0-9]*.md 2>/dev/null)" ]; then
   fail "no tickets in .scratch/$SLUG/issues/" "split the spec into NN-<name>.md tracer-bullet tickets (templates/ticket.md)"
 else
@@ -167,13 +184,16 @@ else
     [ -n "$(field "$t" 'Blocked by')" ] || fail "$b: no '**Blocked by:**'" "list blocking tickets, or 'None (can start immediately)'"
     grep -qE '^\*\*Owner:\*\*' "$t" || fail "$b: no '**Owner:**' line" "add '**Owner:** unclaimed'"
     grep -qE '^[[:space:]]*- \[[ xX]\]' "$t" || fail "$b: no acceptance criteria" "add '- [ ] ...' checkboxes"
+    case "$(field "$t" Urgency | cut -d' ' -f1)" in [1-5]) ;; *) fail "$b: Urgency must be 1-5" "set '**Urgency:** N', 1 = most urgent, 5 = can wait (github: label urgency:N)" ;; esac
+    case "$(field "$t" Complexity | cut -d' ' -f1)" in [1-5]) ;; *) fail "$b: Complexity must be 1-5" "set '**Complexity:** N', 1 = fundamental (many layers), 5 = superficial (github: label complexity:N)" ;; esac
+    case "|$NATURES|" in *"|$(field "$t" Nature | cut -d' ' -f1 | tr 'A-Z' 'a-z')|"*) ;; *) fail "$b: Nature must be one of: ${NATURES//|/, }" "set '**Nature:** <one of them>', the direction to tackle it from (github: label nature:<value>)" ;; esac
     if [ "$LEVEL" = full ]; then
-      case "$(field "$t" Mode | cut -d' ' -f1 | tr 'a-z' 'A-Z')" in AFK|HITL) ;; *) fail "$b: Mode must be AFK or HITL" "set '**Mode:** AFK' or HITL" ;; esac
-      case "$(field "$t" Risk | cut -d' ' -f1 | tr 'A-Z' 'a-z')" in low|high) ;; *) fail "$b: Risk must be low or high" "set '**Risk:** low' or high" ;; esac
+      case "$(field "$t" Mode | cut -d' ' -f1 | tr 'a-z' 'A-Z')" in AFK|HITL) ;; *) fail "$b: Mode must be AFK or HITL" "set '**Mode:** AFK' or HITL (github: label ready-for-agent or ready-for-human)" ;; esac
+      case "$(field "$t" Risk | cut -d' ' -f1 | tr 'A-Z' 'a-z')" in low|high) ;; *) fail "$b: Risk must be low or high" "set '**Risk:** low' or high (github: label risk:low or risk:high)" ;; esac
     fi
     [ "$(field "$t" Risk | cut -d' ' -f1 | tr 'A-Z' 'a-z')" = high ] && HIGH="$HIGH $nn"
     # Every ticket number named in "Blocked by" must exist.
-    for ref in $(field "$t" 'Blocked by' | grep -oE '(^|[^0-9])[0-9]{2,3}([^0-9]|$)' | grep -oE '[0-9]+'); do
+    for ref in $(field "$t" 'Blocked by' | grep -oE '#[0-9]+|(^|[^0-9#])[0-9]{2,3}([^0-9]|$)' | grep -oE '[0-9]+'); do
       ls "$ISSUES/$ref"-*.md >/dev/null 2>&1 || fail "$b: blocked by $ref, which doesn't exist" "fix the Blocked by line"
     done
   done

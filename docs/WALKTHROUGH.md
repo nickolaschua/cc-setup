@@ -61,8 +61,11 @@ in the prompt. It's logged, and in team mode only alice can do it.
   Ralph takes the AFK tickets, does TDD, commits each ticket, logs any decisions it
   made, and stops on the stop list (schema, auth, new dependencies, …).
 - **Team:**
-  - bob runs `claim.sh due-dates 01`. If alice claims it at the same moment, the first
-    push wins and the other person is told to pick another ticket.
+  - bob runs `ticket.sh frontier due-dates` to see what's startable, then
+    `ticket.sh claim due-dates 01`. If alice claims it at the same moment, only one
+    of them wins and the other is told to pick another ticket.
+  - With `TRACKER: github`, the tickets were pushed as issues #1 and #2 right after you
+    approved them. Claims show up as comments, and `done` closes the issue.
   - Ticket 02 can't be claimed until 01 is done.
   - Everyone builds in their own worktree and merges small PRs every 30–60 minutes.
 
@@ -78,12 +81,20 @@ in the prompt. It's logged, and in team mode only alice can do it.
 
 | Rule | Enforced by |
 |---|---|
-| Big builds need READY | `build-gate` hook (Workflow, `ralph`, worktree agents) + both Ralph launchers |
-| Small vs big | the agent's judgement (global CLAUDE.md). A big job done by a single agent isn't hook-gated |
-| One owner per ticket | `claim.sh` (git push race) |
+| Big builds need READY | `build-gate` hook (Workflow, `ralph`, worktree agents; Codex: `worker`/`ralph` spawns) + both Ralph launchers |
+| Small vs big | the agent's judgement, plus a Stop-hook warning when a branch's diff passes 10 files or 400 lines with no READY spec (never blocks) |
+| One owner per ticket | `ticket.sh` (git push race, a git ref lock with no remote, or earliest claim comment on GitHub) |
+| Matt's skills use `ticket.sh` | the tracker doc `kit-init` writes (docs/agents/issue-tracker.md); a model following it, not a hook |
 | Lead-only overrides, contracts first | `build-gate` + `ready-check.sh` |
 | Hotspot files | CODEOWNERS + branch protection (turn it on in GitHub) |
+| Tests not deleted or skipped, deps have a reason, no banned APIs | `docs-check.sh --diff <base>` (CI, the verifier) |
 | Tests not weakened, writer doesn't grade itself | `verifier` agent + human review |
+| Done has evidence | `ticket.sh done` refuses without `--note "<command>: <output>"` |
+| No-touch zones | the guard hook: warns on edits there, blocks them in Ralph runs |
+| Commit format `{type}(<slug>-<NN>): …` | a `commit-msg` hook from `kit-init` (warns) |
+| Docs and `context.md` match the code | `docs-check.sh` (in ready-check, the verifier, `doctor`, CI) |
 
-`/implement-spec` puts implementers in worktrees, so its runs are normally gated.
+`/implement-spec` puts implementers in worktrees, so its runs are normally gated. Its
+tracker doc tells it to name `.scratch/<slug>` in every implementer prompt, so the hook
+can find the spec, and to claim and finish every ticket with `ticket.sh`.
 Whether the hook sees a given run depends on how Claude creates the worktree.

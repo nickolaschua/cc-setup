@@ -19,6 +19,7 @@ Each command must have actually been run, with the output that proved it worked.
 
 ## Code Map
 From graphify. It's code-only and rebuilt by a git hook, so it's always current.
+Name code as `path` or `path::Symbol` so ready-check can verify it exists.
 - Graph built from commit: <sha> (compare with `git rev-parse HEAD`)
 - Areas this spec touches: <communities / god nodes from GRAPH_REPORT.md>
 - How to query: `graphify query "<question>" --budget 2000`
@@ -32,4 +33,4 @@ Paths agents must not change without stopping to ask: contracts, hotspot files, 
 
 ## Comprehension Memo  [full, existing codebases]
 Short claims about how the relevant code works today, each citing a file.
-- <claim> — `path/to/file.ts`
+- <claim> — `<path/to/file.ts>::<Symbol>`

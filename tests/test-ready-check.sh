@@ -29,7 +29,8 @@ setup() {
   git -C "$R" init -q -b main && git -C "$R" config core.autocrlf false && git -C "$R" config user.email t@t && git -C "$R" config user.name tester
   mkdir -p "$R/src/contracts" && echo "export type Todo = { dueDate?: string }" > "$R/src/contracts/todo.ts"
   git -C "$R" add -A && git -C "$R" commit -qm "contracts" && SHA="$(git -C "$R" rev-parse --short HEAD)"
-  mkdir -p "$R/.scratch" && cp -r "$FIX" "$R/.scratch/due-dates"
+  cp -r "$KIT/tests/fixtures/app/." "$R/"; mkdir -p "$R/.scratch" && cp -r "$FIX" "$R/.scratch/due-dates"
+  mkdir -p "$R/.scratch/due-dates/cold-read"  # git keeps no empty dirs, so the fixture can't carry it
   sed -i.bak "s/CONTRACT_SHA/$SHA/" "$R/.scratch/due-dates/spec.md" && rm -f "$R/.scratch/due-dates/spec.md.bak"
   coldread 01 pass; coldread 02 pass
 }
@@ -108,6 +109,23 @@ setup; coldread 01 fail
 expect 1 "failed cold read blocks the gate" "verdict is 'fail'"
 teardown
 
+# Classification (D21): every level, every ticket; relabelling keeps the cold read.
+setup; T2="$R/.scratch/due-dates/issues/02-overdue-first.md"; ed '/^\*\*Urgency:\*\*/d' "$T2"
+expect 1 "lite: missing Urgency fails, with the scale" "Urgency must be 1-5.*" --level lite
+teardown
+setup; T2="$R/.scratch/due-dates/issues/02-overdue-first.md"; ed 's/^\*\*Complexity:\*\* 4/**Complexity:** 0/' "$T2"
+expect 1 "Complexity 0 fails" "Complexity must be 1-5"
+teardown
+setup; T2="$R/.scratch/due-dates/issues/02-overdue-first.md"; ed 's/^\*\*Nature:\*\* missing-feature/**Nature:** vibes/' "$T2"
+expect 1 "unknown Nature fails and lists the values" "Nature must be one of: math-error, wrong-assumption"
+teardown
+setup; T2="$R/.scratch/due-dates/issues/02-overdue-first.md"; ed 's/^\*\*Nature:\*\* missing-feature/**Nature:** Wrong-Assumption/' "$T2"
+expect 0 "Nature is case-insensitive" "^READY"
+teardown
+setup; ed 's/^\*\*Urgency:\*\* 2/**Urgency:** 1/; s/^\*\*Complexity:\*\* 3/**Complexity:** 1/' "$R/.scratch/due-dates/issues/01-set-due-date.md"
+expect 0 "relabelling Urgency and Complexity keeps the cold read valid" "^READY"
+teardown
+
 setup; rm "$R/.scratch/due-dates/cold-read/02.md"
 expect 1 "full, <=5 tickets: every ticket needs a cold read" "ticket 02 needs a passing cold read"
 expect 0 "lite: only the high-risk ticket needs one" "^READY" --level lite
@@ -123,6 +141,10 @@ teardown
 
 setup; ed 's/^| test | `npm test` | `Tests: 14 passed, 14 total` |/| test | `npm test` | |/; /^| typecheck /d' "$R/.scratch/due-dates/context.md"
 expect 1 "a command without proof doesn't count" "no verified command"
+teardown
+
+setup; ed 's#src/todo/service.ts::TodoService::list#src/todo/store.ts::TodoStore::list#' "$R/.scratch/due-dates/context.md"
+expect 1 "context.md naming code that doesn't exist fails" "points at code that doesn't exist"
 teardown
 
 setup; ed 's/^gate: full/gate: lite/' "$R/.scratch/due-dates/spec.md"; rm "$R/.scratch/due-dates/cold-read/02.md"

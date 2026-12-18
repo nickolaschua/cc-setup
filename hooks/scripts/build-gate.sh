@@ -3,6 +3,8 @@
 #
 # Gated:      every Workflow run; Agent spawns of subagent_type "ralph" or with
 #             isolation "worktree" (by kit convention, implementers run in worktrees).
+#             Codex: spawn_agent with agent_type "worker" or "ralph". Codex has no
+#             per-agent worktree flag, so the agent type marks a builder (D19).
 # Not gated:  research, explore and other agents.
 # Pass:       the call names .scratch/<slug> (or "slug": "<slug>") and
 #             ready-check.sh <slug> succeeds.
@@ -21,6 +23,8 @@ case "$tool" in
   Workflow) ;;
   Agent)
     printf '%s' "$input" | grep -qE '"subagent_type"[[:space:]]*:[[:space:]]*"ralph"|"isolation"[[:space:]]*:[[:space:]]*"worktree"' || exit 0 ;;
+  spawn_agent)
+    printf '%s' "$input" | grep -qE '"agent_type"[[:space:]]*:[[:space:]]*"(worker|ralph)"' || exit 0 ;;
   *) exit 0 ;;
 esac
 
@@ -33,7 +37,7 @@ logblock() { mkdir -p "$(dirname "$LOG")"; echo "$(date '+%F %T') BLOCK $tool in
 reason="$(printf '%s' "$input" | grep -oE 'GATE_OVERRIDE:[^"\\]*' | head -1 | sed -E 's/^GATE_OVERRIDE:[[:space:]]*//; s/[[:space:]]+$//')"
 if [ -n "$reason" ]; then
   if [ "${#reason}" -lt 10 ]; then
-    echo "build-gate: GATE_OVERRIDE needs a real reason (10+ characters), e.g. 'GATE_OVERRIDE: demo in 20 min, throwaway spike'." >&2
+    echo "build-gate: GATE_OVERRIDE needs a real reason. fix: write 10+ characters, e.g. 'GATE_OVERRIDE: demo in 20 min, throwaway spike'." >&2
     exit 2
   fi
   who="$(git config user.name 2>/dev/null || echo unknown)"
@@ -41,7 +45,7 @@ if [ -n "$reason" ]; then
   if [ "$mode" = team ]; then
     lead="$(grep -iE '^LEAD:' "$ROOT/CLAUDE.md" | head -1 | sed -E 's/^[^:]+:[[:space:]]*//; s/[[:space:]]+$//' | tr -d '\r')"
     if [ -z "$lead" ] || [ "$(echo "$who" | tr 'A-Z' 'a-z')" != "$(echo "$lead" | tr 'A-Z' 'a-z')" ]; then
-      echo "build-gate: team mode, so only the lead (${lead:-none set in CLAUDE.md}) can override the gate. You are '$who'. Ask the lead, or get the spec READY with the readiness-gate skill." >&2
+      echo "build-gate: team mode, so only the lead (${lead:-none set in CLAUDE.md}) can override the gate. You are '$who'. fix: ask the lead, or get the spec READY with the readiness-gate skill." >&2
       exit 2
     fi
   fi

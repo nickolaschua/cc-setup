@@ -4,6 +4,7 @@
 MODE: solo
 LEAD:
 GATE_DEFAULT: lite
+TRACKER: local
 CODEX_EXECUTOR: OFF
 
 <!--
@@ -13,6 +14,8 @@ CODEX_EXECUTOR: OFF
   and gate overrides.
 - GATE_DEFAULT is lite (hackathons, prototypes) or full (product work). A spec can
   override it with `gate:` in its frontmatter.
+- TRACKER is local (tickets are files in .scratch/) or github (tickets are GitHub
+  issues; needs the gh CLI). ticket.sh works the same either way.
 -->
 
 ## Verified commands
@@ -28,10 +31,21 @@ Only list commands that have actually been run and worked.
 - Code map: `graphify-out/GRAPH_REPORT.md`, which a git hook rebuilds. Query it with
   `graphify query "<q>"`.
 
+## Agent skills
+### Issue tracker
+Tickets go through ticket.sh (TRACKER above). See `docs/agents/issue-tracker.md`.
+### Domain docs
+Single-context: `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.
+
 ## No-touch zones
 Agents stop and ask before changing these:
 - Contracts: <path to shared API types / schema>
 - Generated code: <path>
+
+## Banned
+APIs this codebase has replaced. `docs-check.sh --diff <base>` FAILs a change that adds one,
+and its message names the replacement. Exempt one line with `kit-allow: <reason, expiry>`.
+<!-- - `moment\(` => use `src/dates.ts` instead -->
 
 ## Invariants
 - <Rules this codebase must keep, e.g. "all money is integer cents".>

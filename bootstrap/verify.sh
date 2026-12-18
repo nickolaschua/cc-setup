@@ -6,20 +6,29 @@ STATUS=0
 bad() { fail "$*"; STATUS=1; }
 echo "== verify =="
 
-for s in $KIT_SKILLS; do
+echo "installed for: $(kit_agents)"
+for_agent claude && for s in $KIT_SKILLS; do
   f="$CLAUDE_DIR/skills/$s/SKILL.md"
   [ -f "$f" ] && head -1 "$f" | grep -q '^---' && grep -q '^description:' "$f" && ok "skill: $s" || bad "skill missing or bad frontmatter: $s"
 done
-for a in $KIT_AGENTS; do
+for_agent claude && for a in $KIT_AGENTS; do
   f="$CLAUDE_DIR/agents/$a.md"
   [ -f "$f" ] && grep -q '^name:' "$f" && grep -q '^model:' "$f" && ok "agent: $a" || bad "agent missing or bad frontmatter: $a"
 done
+if for_agent codex; then
+  for s in $KIT_SKILLS; do [ -f "$AGENTS_SKILLS/$s/SKILL.md" ] && ok "codex skill: $s" || bad "codex skill missing: $AGENTS_SKILLS/$s"; done
+  for a in $KIT_AGENTS; do grep -qs '^developer_instructions' "$CODEX_DIR/agents/$a.toml" && ok "codex agent: $a" || bad "codex agent missing: $CODEX_DIR/agents/$a.toml"; done
+  grep -qs 'agentic kit' "$CODEX_DIR/AGENTS.md" && ok "codex: ~/.codex/AGENTS.md" || warn "codex: ~/.codex/AGENTS.md isn't the kit's (merge it by hand)"
+  py "$KIT_DIR/bootstrap/lib/hooks.py" check "$CODEX_DIR/hooks.json" "$(native_path "$HOOK_DIR")" codex >/dev/null 2>&1 \
+    && ok "codex hooks registered in hooks.json (trust them once with /hooks in codex)" \
+    || bad "codex hooks not registered in $CODEX_DIR/hooks.json. Re-run install.sh --apply --agent codex"
+fi
 for f in $KIT_SCRIPTS; do [ -f "$CLAUDE_DIR/scripts/$f" ] && ok "script: $f" || bad "script missing: $f"; done
 for f in $KIT_HOOKS; do [ -f "$HOOK_DIR/$f" ] && ok "hook file: $f" || bad "hook file missing: $f"; done
 [ -d "$KIT_HOME/templates" ] && [ -f "$KIT_HOME/HOW_WE_WORK.md" ] && ok "kit home: templates + HOW_WE_WORK" || bad "kit home incomplete: $KIT_HOME"
 
 S="$CLAUDE_DIR/settings.json"
-if py -c "" >/dev/null 2>&1; then
+if for_agent claude && py -c "" >/dev/null 2>&1; then
   if [ -f "$S" ]; then py -c "import json,sys;json.load(open(sys.argv[1],encoding='utf-8'))" "$S" && ok "settings.json is valid JSON" || bad "settings.json is INVALID JSON"; fi
   py "$KIT_DIR/bootstrap/lib/hooks.py" check "$S" "$(native_path "$HOOK_DIR")" >/dev/null 2>&1 \
     && ok "hooks registered (build-gate, spend-warn, dangerous-command-guard, session-log)" \

@@ -30,23 +30,23 @@ Run the `readiness-gate` skill. It produces `.scratch/<slug>/`:
 | Spec | `spec.md` | problem, solution, out of scope, quality bar | + user stories, implementation and testing decisions |
 | Contracts (team) | commit on main | the lead commits API shapes, types, schema and stubs (~45 min) | same, plus an ADR |
 | Context | `context.md` | verified commands + code map | + glossary, no-touch zones, comprehension memo |
-| Tickets | `issues/NN-*.md` | criteria, Blocked by, Owner | + Mode (AFK/HITL), Risk (low/high) |
-| Cold read | `cold-read/NN.md` | riskiest ticket | every ticket (≤5), otherwise high-risk + a third |
+| Tickets | `issues/NN-*.md` | criteria, Blocked by, Owner | + Mode, Risk |
+| Cold read | `cold-read/NN.md` | riskiest ticket | more; `ready-check` names which |
 
-`bash ~/.claude/scripts/ready-check.sh <slug>` decides whether the gate passes,
-deterministically. Every failure it prints comes with its fix.
+`bash ~/.claude/scripts/ready-check.sh <slug>` decides it deterministically; every FAIL names its fix.
 
 **What enforces it:**
 - The `build-gate` hook blocks Workflow runs, `ralph` agents and worktree-isolated
   agents unless they name a READY spec (`.scratch/<slug>` or `args.slug`).
 - Both Ralph launchers run the same check.
+- **Codex** (`install.sh --agent codex`): the same hook gates `worker` and `ralph` spawns,
+  once you trust it in `/hooks`. D19 lists what's enforced and what's only advised there.
 
 **Override:** `GATE_OVERRIDE: <reason>` in the build prompt. It's logged to
 `.scratch/overrides.log` and copied into the PR. In team mode only the `LEAD` can
 override. Agents never add an override on their own.
 
-The gate level comes from `gate:` in the spec, which overrides `GATE_DEFAULT:` in the
-project CLAUDE.md. The default is lite.
+Gate level: `gate:` in the spec, else `GATE_DEFAULT:` in the project CLAUDE.md (default lite).
 
 ## 3. Building
 - **TDD at the agreed seam.** Fewer seams are better.
@@ -62,6 +62,8 @@ project CLAUDE.md. The default is lite.
   - push or deploy
 - **Never weaken, skip or delete a test** to get green.
 - **Commits** are `{type}(<slug>-<NN>): <title>`, one ticket per commit, small PRs.
+- **Matt's skills** (`/to-tickets`, `/implement-spec`) claim and close through `ticket.sh`,
+  because `kit-init.sh` writes the tracker doc they read (docs/agents/issue-tracker.md).
 - **Ralph:** builds AFK tickets unattended with
   `ralph-afk.sh --slug <slug>` or `ralph-afk.ps1 -Slug <slug>`, or with the `ralph`
   workflow. Check its handoff at `.scratch/<slug>/handoff-<date>.md`.
@@ -80,6 +82,15 @@ project CLAUDE.md. The default is lite.
   - decision logs
 
   Each fact lives in one place. Don't write docs that only restate the code.
+- **Docs point at code checkably.** In backticks, write `src/todo.ts` or <!-- docs-check: ignore -->
+  `src/todo.ts::TodoService::list`, not a bare `TodoService`. <!-- docs-check: ignore -->
+  - `docs-check.sh` FAILs any doc whose path or symbol no longer exists, so a rename
+    can't silently rot the docs.
+  - In ADRs, the glossary and `context.md`, it also warns on bare code names.
+  - It runs in `ready-check` (on `context.md`), at review (the verifier) and in
+    `doctor`. In CI run `docs-check.sh` and `docs-check.sh --diff origin/main` (D20).
+- **No LLM-extracted facts in the shared graph.** Accuracy comes from parsing (code)
+  and review (docs).
 
 ## 5. Agents and spend
 - **Lookups** (search, reading, research): Explore, or `model: haiku`/`sonnet`.
@@ -108,10 +119,16 @@ Set `MODE: team` and `LEAD: <git user.name>` in the project CLAUDE.md
 (`kit-init.sh --team <lead>`).
 1. **Contracts first.** Nobody builds in parallel until the lead's contracts commit is
    on main. The gate checks for it.
-2. **Tickets are files in the repo.** Claim one with `claim.sh <slug> <NN>`.
-   - The claim is pushed to main, and the first push wins.
-   - You can't claim a ticket someone else owns, or one whose blockers aren't done.
-   - Work only the frontier: tickets whose blockers are all done.
+2. **Claim tickets with `ticket.sh`**: `claim`, `release`, `done`, `block`, and
+   `frontier` to list what's startable. Same commands for both trackers (`TRACKER:` in
+   the project CLAUDE.md; github when the repo is on GitHub and `gh` is logged in, D21):
+   - **local:** tickets are files in `.scratch/<slug>/issues/`. A claim is pushed to
+     main, and the first push wins. A claim sets only `Owner:` and `done` only `Status:`,
+     so work branches merge back cleanly. With no remote, a claim locks a git ref.
+   - **github:** tickets are issues. After you approve the breakdown, `ticket.sh push`
+     publishes the drafts. A claim is a `claim: <name>` comment, and the earliest wins.
+   - Either way, you can't claim a ticket someone else owns, or one whose blockers
+     aren't done.
 3. **Vertical slices, one owner each.** Each person's agents work in their own git
    worktrees (`claude --worktree <name>`, or `isolation: worktree`).
 4. **Hotspots** (routes, registries, config, contracts) belong to the lead through
@@ -128,7 +145,7 @@ Set `MODE: team` and `LEAD: <git user.name>` in the project CLAUDE.md
 | Thing | Where |
 |---|---|
 | Specs, tickets, cold reads, progress, handoffs | `.scratch/<slug>/` |
-| Kit scripts | `~/.claude/scripts/` (`ready-check.sh`, `claim.sh`, `kit-init.sh`, `ralph-afk.*`) |
+| Kit scripts | `~/.claude/scripts/` (`ready-check.sh`, `ticket.sh`, `kit-init.sh`, `ralph-afk.*`) |
 | Templates | `~/.claude/agentic-kit/templates/` |
 | Logs | `~/.claude/logs/agentic-kit*.log` |
 | Overrides | `.scratch/overrides.log` |
