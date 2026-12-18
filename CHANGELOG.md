@@ -2,6 +2,12 @@
 
 ## 2.1.0 (unreleased)
 
+- **`/questionnaire <folder>`** (D22): problem notes become a one-file HTML questionnaire.
+  - Each card has the problem, how the app does it today, and three options with mockups.
+  - The team picks an option and an Urgency per problem and saves an answers file.
+  - `questionnaire.sh answers` merges the files into `decisions.md`. Only agreed problems
+    go through the gate and become tickets; disagreements go back to the person.
+  - `questionnaire.sh mark` writes the ticket into the note, so it isn't asked twice.
 - **GitHub Issues as the ticket queue** (`TRACKER: github`, `kit-init.sh --tracker github`).
   - Drafts are pushed as issues after you approve the breakdown, with labels for spec,
     Mode and Risk, and blockers linked.

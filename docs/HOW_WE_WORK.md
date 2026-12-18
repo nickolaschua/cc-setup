@@ -145,7 +145,7 @@ Set `MODE: team` and `LEAD: <git user.name>` in the project CLAUDE.md
 | Thing | Where |
 |---|---|
 | Specs, tickets, cold reads, progress, handoffs | `.scratch/<slug>/` |
-| Kit scripts | `~/.claude/scripts/` (`ready-check.sh`, `ticket.sh`, `kit-init.sh`, `ralph-afk.*`) |
+| Kit scripts | `~/.claude/scripts/` (`ready-check.sh`, `ticket.sh`, `questionnaire.sh`, `kit-init.sh`, `ralph-afk.*`) |
 | Templates | `~/.claude/agentic-kit/templates/` |
 | Logs | `~/.claude/logs/agentic-kit*.log` |
 | Overrides | `.scratch/overrides.log` |

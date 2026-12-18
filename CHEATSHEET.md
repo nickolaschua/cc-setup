@@ -23,6 +23,7 @@ bash ~/.claude/scripts/kit-init.sh --agent codex    # also writes AGENTS.md (poi
 |---|---|
 | Fix a bug or make a small change | Just ask. The agent does TDD + verify |
 | Build something big | `/readiness-gate`, then follow it until READY |
+| Turn a folder of problem notes into tickets | `/questionnaire <folder>`: the team answers one HTML file, then give the saved answers back |
 | Check if a spec is ready | `bash ~/.claude/scripts/ready-check.sh <slug>` |
 | See what's startable / claim a ticket | `bash ~/.claude/scripts/ticket.sh frontier <slug>` / `ticket.sh claim <slug> <NN>` |
 | Build all the ready tickets | `/implement-spec`, or Ralph: `ralph-afk.sh --slug <slug>` (Windows: `ralph-afk.ps1 -Slug <slug>`); Codex: add `--agent codex` |

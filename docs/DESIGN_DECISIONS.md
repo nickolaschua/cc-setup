@@ -215,3 +215,44 @@ the cold-read hash: correcting a label shouldn't force a new cold read.
 **Not yet:** routing low-complexity tickets to `/implement-spec` or subagents automatically.
 The labels need checking against real tickets first, and fixes need a regression suite
 behind them before anything runs unattended on that basis.
+
+## D22. A questionnaire between problem notes and tickets
+**The flow.** The person finds problems and writes one note per problem. `/questionnaire
+<folder>` studies each in the code and builds one HTML file: the problem, how the app does
+it today, and three or four options, each with its effect, Complexity and a mockup. The
+team answers in a browser and saves a file each. `questionnaire.sh answers` merges them into
+`decisions.md`. Only **Decided** problems (everyone who answered chose the same option) go
+on to the gate and become tickets.
+
+**Why.** The grill (D2) needs one person at the keyboard. A list of forty problems needs a
+team's judgement, in their own time, and they judge a change faster from a picture than
+from a paragraph. The questionnaire is the grill for that case. It doesn't replace the
+gate: approval of the breakdown, cold reads and `ready-check` still run on the tickets.
+
+**What a script checks, so it isn't left to prose (D20):**
+- `build` refuses a card with fewer than three options, an unknown Nature, a Complexity
+  outside 1–5, a recommendation that isn't an option, or a UI problem without a picture of
+  today and a mockup on every option.
+- Mockups are plain HTML and inline CSS: no scripts, handlers or links. The page is one
+  file that loads nothing, so it can be mailed and opened anywhere.
+- An answers file must carry the key of the build it answered. The key changes when the
+  options change, not when the wording does.
+- A disagreement never becomes a ticket. Neither does "None of these", "Not a problem" or
+  "Later".
+- `decisions.md` flags a decision whose code changed since the cards were written.
+- A note with a `> Ticketed:` line can't go into a new questionnaire, so the notes folder
+  and the issue tracker can't drift into duplicates.
+
+**Mockups, not builds.** Option pictures are sketches that show a direction and let the
+team see when an idea looks wrong. The page labels each one "Mockup". Building every option
+for real would cost more than the decision is worth.
+
+**Urgency** is set by the team in the page, because it's for the person ordering the work
+(D21). The most urgent answer given goes on the ticket, and all of them are listed.
+
+**Kit size:** the cap goes from 37 to 40 for the skill, the script and the page template.
+The page is too large to live inside the script, and the script keeps the checks out of
+the skill's prose.
+
+**Unverified:** a real run on a real repo with a real team, and screenshots of a running
+app taken by the skill.

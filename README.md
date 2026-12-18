@@ -100,6 +100,17 @@ Every ticket is classified, so you can see where to start and how to attack it:
 On GitHub they're labels (`urgency:2`, `nature:wrong-assumption`, `complexity:1`), so you can
 filter by them and correct them in the UI.
 
+Got a folder of problem notes instead of one feature? Ask the team first:
+
+```
+/questionnaire docs/problems
+```
+
+It reads each note, studies the code, and builds one HTML file: the problem, how the app
+does it today, and three options with mockups. The team picks an option per problem and
+presses **Save answers**. Hand the saved files back, and only what they agreed on goes
+through the gate and becomes tickets. Disagreements come back to you, not to an agent.
+
 Once it's READY, build it:
 
 ```
@@ -168,6 +179,7 @@ The full rules are in [docs/HOW_WE_WORK.md](docs/HOW_WE_WORK.md).
 |---|---|
 | `readiness-gate` | Takes a big build from idea to READY |
 | `review` | Checks finished work at the right depth, before a human merges |
+| `questionnaire` | Problem notes to a team questionnaire, and the answers to tickets |
 | `codex-executor` | Opt-in: Codex writes the code for a ticket, Claude keeps the spec and checks |
 
 | Agents | |
@@ -181,6 +193,7 @@ The full rules are in [docs/HOW_WE_WORK.md](docs/HOW_WE_WORK.md).
 | `ready-check.sh <slug>` | Decides READY. Every FAIL names its fix |
 | `ticket.sh` | `frontier`, `claim`, `release`, `done`, `block`, `push`, `pull`, for local files or GitHub Issues |
 | `docs-check.sh` | Docs can't point at code that's gone. `--diff <base>` also checks the change |
+| `questionnaire.sh` | `build` the questionnaire page, merge `answers` into decisions, `mark` a note as ticketed |
 | `kit-init.sh` | Sets up a repo. `--team`, `--tracker local` or `github`, `--agent codex` |
 | `ralph-afk.sh` / `ralph-afk.ps1` | Runs Ralph unattended, after checking READY |
 
@@ -191,7 +204,7 @@ The full rules are in [docs/HOW_WE_WORK.md](docs/HOW_WE_WORK.md).
 | `spend-warn` | Warns on too many agents or the wrong model |
 | `session-log` | Logs each session, and warns on a big diff with no spec |
 
-Templates for the spec, context, tickets, CHARTER and CODEOWNERS are in `templates/`.
+Templates for the spec, context, tickets, questionnaire page, CHARTER and CODEOWNERS are in `templates/`.
 Why each piece is the way it is: [docs/DESIGN_DECISIONS.md](docs/DESIGN_DECISIONS.md).
 </details>
 
