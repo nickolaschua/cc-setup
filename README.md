@@ -73,6 +73,15 @@ merged. [CHEATSHEET.md](CHEATSHEET.md) is the one-page version.
 
 ## Usage
 
+Pick by what you have in front of you:
+
+| Situation | Use |
+|---|---|
+| One bug or small change | Just ask |
+| One feature too big for one session | `/readiness-gate` |
+| A pile of problems, and you decide | `/readiness-gate` on the notes folder |
+| A pile of problems, and the team decides | `/questionnaire`, then hand back the answers |
+
 Small work, just ask:
 
 ```
@@ -99,6 +108,36 @@ Every ticket is classified, so you can see where to start and how to attack it:
 
 On GitHub they're labels (`urgency:2`, `nature:wrong-assumption`, `complexity:1`), so you can
 filter by them and correct them in the UI.
+
+Got a folder of problem notes instead of one feature? If you already know what you want
+done about each, the gate takes the folder:
+
+```
+/readiness-gate turn the notes in docs/problems into tickets
+```
+
+If the team should decide, ask them first. This is how I work through a long list: I go
+through the app, write one note per problem, and point the agent at the folder:
+
+```
+/questionnaire docs/problems
+```
+
+1. It studies each note in the code and builds one HTML file. Each card has the problem,
+   how the app does it today, and three options with mockups.
+2. I send that file to the team. Each person picks an option and an Urgency per problem,
+   presses **Save answers**, and sends back a small file.
+3. I put those files in `.scratch/<slug>/questionnaire/answers/` and say:
+   ```
+   here are the answers for <slug>, turn them into tickets
+   ```
+4. It reports what came back: decided, disagreements, "none of these". Only what everyone
+   agreed on goes through the gate and becomes issues. Disagreements come back to me, not
+   to an agent.
+5. Each ticketed note gets a `> Ticketed: #12` line, so it's never asked twice.
+
+The mockups are sketches. They show a direction, and they make it obvious when an idea
+looks wrong.
 
 Once it's READY, build it:
 
@@ -168,6 +207,7 @@ The full rules are in [docs/HOW_WE_WORK.md](docs/HOW_WE_WORK.md).
 |---|---|
 | `readiness-gate` | Takes a big build from idea to READY |
 | `review` | Checks finished work at the right depth, before a human merges |
+| `questionnaire` | Problem notes to a team questionnaire, and the answers to tickets |
 | `codex-executor` | Opt-in: Codex writes the code for a ticket, Claude keeps the spec and checks |
 
 | Agents | |
@@ -181,6 +221,7 @@ The full rules are in [docs/HOW_WE_WORK.md](docs/HOW_WE_WORK.md).
 | `ready-check.sh <slug>` | Decides READY. Every FAIL names its fix |
 | `ticket.sh` | `frontier`, `claim`, `release`, `done`, `block`, `push`, `pull`, for local files or GitHub Issues |
 | `docs-check.sh` | Docs can't point at code that's gone. `--diff <base>` also checks the change |
+| `questionnaire.sh` | `build` the questionnaire page, merge `answers` into decisions, `mark` a note as ticketed |
 | `kit-init.sh` | Sets up a repo. `--team`, `--tracker local` or `github`, `--agent codex` |
 | `ralph-afk.sh` / `ralph-afk.ps1` | Runs Ralph unattended, after checking READY |
 
@@ -191,7 +232,7 @@ The full rules are in [docs/HOW_WE_WORK.md](docs/HOW_WE_WORK.md).
 | `spend-warn` | Warns on too many agents or the wrong model |
 | `session-log` | Logs each session, and warns on a big diff with no spec |
 
-Templates for the spec, context, tickets, CHARTER and CODEOWNERS are in `templates/`.
+Templates for the spec, context, tickets, questionnaire page, CHARTER and CODEOWNERS are in `templates/`.
 Why each piece is the way it is: [docs/DESIGN_DECISIONS.md](docs/DESIGN_DECISIONS.md).
 </details>
 

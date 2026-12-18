@@ -4,7 +4,7 @@
 set -u
 KIT="$(cd "$(dirname "$0")/.." && pwd)"
 STATUS=0
-MAX_FILES=37        # kit files outside tests/ and repo meta
+MAX_FILES=40        # kit files outside tests/ and repo meta (37 + the questionnaire's skill, script and page: D22)
 MAX_HOW=170         # lines in docs/HOW_WE_WORK.md
 MAX_GLOBAL=40       # lines in the global CLAUDE.md template (loaded every session)
 MAX_SKILL=120       # lines per SKILL.md / agent file
