@@ -73,6 +73,15 @@ merged. [CHEATSHEET.md](CHEATSHEET.md) is the one-page version.
 
 ## Usage
 
+Pick by what you have in front of you:
+
+| Situation | Use |
+|---|---|
+| One bug or small change | Just ask |
+| One feature too big for one session | `/readiness-gate` |
+| A pile of problems, and you decide | `/readiness-gate` on the notes folder |
+| A pile of problems, and the team decides | `/questionnaire`, then hand back the answers |
+
 Small work, just ask:
 
 ```
@@ -100,16 +109,35 @@ Every ticket is classified, so you can see where to start and how to attack it:
 On GitHub they're labels (`urgency:2`, `nature:wrong-assumption`, `complexity:1`), so you can
 filter by them and correct them in the UI.
 
-Got a folder of problem notes instead of one feature? Ask the team first:
+Got a folder of problem notes instead of one feature? If you already know what you want
+done about each, the gate takes the folder:
+
+```
+/readiness-gate turn the notes in docs/problems into tickets
+```
+
+If the team should decide, ask them first. This is how I work through a long list: I go
+through the app, write one note per problem, and point the agent at the folder:
 
 ```
 /questionnaire docs/problems
 ```
 
-It reads each note, studies the code, and builds one HTML file: the problem, how the app
-does it today, and three options with mockups. The team picks an option per problem and
-presses **Save answers**. Hand the saved files back, and only what they agreed on goes
-through the gate and becomes tickets. Disagreements come back to you, not to an agent.
+1. It studies each note in the code and builds one HTML file. Each card has the problem,
+   how the app does it today, and three options with mockups.
+2. I send that file to the team. Each person picks an option and an Urgency per problem,
+   presses **Save answers**, and sends back a small file.
+3. I put those files in `.scratch/<slug>/questionnaire/answers/` and say:
+   ```
+   here are the answers for <slug>, turn them into tickets
+   ```
+4. It reports what came back: decided, disagreements, "none of these". Only what everyone
+   agreed on goes through the gate and becomes issues. Disagreements come back to me, not
+   to an agent.
+5. Each ticketed note gets a `> Ticketed: #12` line, so it's never asked twice.
+
+The mockups are sketches. They show a direction, and they make it obvious when an idea
+looks wrong.
 
 Once it's READY, build it:
 
