@@ -64,10 +64,11 @@ Follow Matt Pocock's `to-tickets` slicing rules:
 Write `issues/NN-<name>.md` from `templates/ticket.md`, numbered with blockers first.
 `ready-check.sh` lists any field a ticket is missing for its level.
 
-Classify every ticket by the problem it fixes, using the template's scales: **Urgency**
-(1 = most urgent), **Nature** (the direction to tackle it from) and **Complexity**
-(1 = a fundamental assumption that touches many layers, 5 = a superficial fix). Judge
-Complexity from the code, not the ticket's length, and say why in one line when it's 1 or 2.
+Classify every ticket by the problem it fixes, using the template's words: **Urgency**
+(Critical, Urgent, Normal, Low or Someday), **Nature** (the direction to tackle it from) and
+**Complexity** (Fundamental, Deep, Moderate, Small or Superficial: how deep the change goes).
+Write the word, never a number. Judge Complexity from the code, not the ticket's length, and
+say why in one line when it's Fundamental or Deep.
 
 Show the person the breakdown: titles, what blocks what, and what each delivers.
 Revise until they approve it. This is the one required human step.

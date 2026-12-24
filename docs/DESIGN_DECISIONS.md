@@ -199,20 +199,19 @@ weekend repo with no remote, or a machine without `gh`, still works with no setu
 changes D9's default. It doesn't change D16: the gate still only reads ticket files.
 
 **Classification, on every ticket at every level:**
-- **Urgency** 1–5, 1 = most urgent. It's for the person ordering the work. Agents don't
-  sort by it.
+- **Urgency**: Critical, Urgent, Normal, Low or Someday (D23). It's for the person ordering
+  the work. Agents don't sort by it.
 - **Nature**: the direction to tackle it from: `math-error`, `wrong-assumption`,
   `misconception`, `unrealistic`, `logic-bug`, `data-issue`, `missing-feature`, `other`.
   A closed list, so labels can't drift and `ready-check` can check them.
-- **Complexity** 1–5, 1 = fundamental (an assumption that changes many layers),
-  5 = superficial. The scale runs the opposite way to most, by choice: 1 is the hard end,
-  like Urgency.
+- **Complexity**: Fundamental (an assumption that changes many layers), Deep, Moderate,
+  Small or Superficial (D23).
 
-On GitHub they're labels (`urgency:N`, `nature:X`, `complexity:N`), so they can be changed in
+On GitHub they're labels (`urgency:low`, `nature:logic-bug`, `complexity:small`), so they can be changed in
 the UI and `ticket.sh pull` brings them back. Like Owner and Status (D4), they're left out of
 the cold-read hash: correcting a label shouldn't force a new cold read.
 
-**Not yet:** routing low-complexity tickets to `/implement-spec` or subagents automatically.
+**Not yet:** routing Small and Superficial tickets to `/implement-spec` or subagents automatically.
 The labels need checking against real tickets first, and fixes need a regression suite
 behind them before anything runs unattended on that basis.
 
@@ -231,7 +230,7 @@ gate: approval of the breakdown, cold reads and `ready-check` still run on the t
 
 **What a script checks, so it isn't left to prose (D20):**
 - `build` refuses a card with fewer than three options, an unknown Nature, a Complexity
-  outside 1–5, a recommendation that isn't an option, or a UI problem without a picture of
+  that isn't on the scale, a recommendation that isn't an option, or a UI problem without a picture of
   today and a mockup on every option.
 - Mockups are plain HTML and inline CSS: no scripts, handlers or links. The page is one
   file that loads nothing, so it can be mailed and opened anywhere.
@@ -256,3 +255,28 @@ the skill's prose.
 
 **Unverified:** a real run on a real repo with a real team, and screenshots of a running
 app taken by the skill.
+
+## D23. Urgency and Complexity are words, not numbers
+D21 used 1 to 5 for both, with 1 as the urgent and the fundamental end. People outside the
+workflow read it the other way: "Urgency 4" looks high and means low. So the scales are words:
+
+| Old | Urgency | Complexity |
+|---|---|---|
+| 1 | Critical: drop other work; the output is wrong or misleading today | Fundamental: a basic assumption, changes across many layers |
+| 2 | Urgent: do it next | Deep: changes several connected parts |
+| 3 | Normal: do it in the usual order | Moderate: contained, but touches more than one place |
+| 4 | Low: do it when convenient | Small: one area |
+| 5 | Someday: fine to leave until someone needs it | Superficial: a local fix, such as wording |
+
+- **One copy.** The words and their order are in `scripts/ticket.sh` (`ticket.sh scales`).
+  `ready-check.sh` and `questionnaire.sh` ask it, and the questionnaire page gets them from
+  `build`. The ticket template repeats them as a comment for the person filling it in.
+- **Any letter case** is accepted. New tickets show `**Urgency:** Low`; GitHub labels are
+  lowercase (`urgency:low`, `complexity:superficial`).
+- **Old numbers still work** in tickets, labels and saved questionnaire answers. They're
+  shown as the word when a ticket is pulled or pushed and when answers are merged. Nothing
+  rewrites existing tickets or issues: an old `urgency:4` label stays until a person changes it.
+- **Anything else is refused**, with the five words in the error.
+- **Order is the list's order**, never alphabetical: the most urgent answer in a
+  questionnaire is the one nearest Critical.
+- Still left out of the cold-read hash (D21), so relabelling doesn't force a new cold read.

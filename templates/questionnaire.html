@@ -89,6 +89,7 @@ var D = JSON.parse(document.getElementById('q-data').textContent);
 var KEY = 'questionnaire:' + D.key, st = {by: '', a: {}}, canStore = true, show = 'all';
 var OTHER = [['none', 'None of these'], ['not-a-problem', 'Not a problem'], ['later', 'Later']];
 try { var s = window.localStorage.getItem(KEY); if (s) st = JSON.parse(s); } catch (e) { canStore = false; }
+Object.keys(st.a || {}).forEach(function(k){ var u = st.a[k].u; if (typeof u === 'number') st.a[k].u = (D.scales.urgency[u - 1] || [null])[0]; });
 function keep(){ try { window.localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { canStore = false; } document.getElementById('nostore').hidden = canStore; }
 function $(id){ return document.getElementById(id); }
 function el(tag, cls, txt){ var n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
@@ -137,7 +138,7 @@ function card(p){
     b.appendChild(oh); b.appendChild(visual(o, 'Option ' + o.key));
     var s1 = el('p'); s1.appendChild(el('span', 'k', 'What changes: ')); s1.appendChild(document.createTextNode(o.sentence)); b.appendChild(s1);
     var s2 = el('p'); s2.appendChild(el('span', 'k', 'Effect on the app: ')); s2.appendChild(document.createTextNode(o.effect)); b.appendChild(s2);
-    var ch = el('div', 'chips'), cx = el('span', 'chip', 'Complexity ' + o.complexity + ' of 5'); cx.title = '1 = fundamental, changes many layers. 5 = superficial.';
+    var ch = el('div', 'chips'), cx = el('span', 'chip', 'Complexity: ' + o.complexity); cx.title = D.scales.complexity.map(function(x){ return x[0] + ': ' + x[1]; }).join('\n');
     ch.appendChild(cx); if (o.size) ch.appendChild(el('span', 'chip', o.size)); if (o.layer) ch.appendChild(el('span', 'chip', o.layer)); b.appendChild(ch);
     var btn = el('button', 'btn choose', 'Choose ' + o.key); btn.type = 'button';
     btn.addEventListener('click', function(){ pick(p.id, o.key); }); b.appendChild(btn);
@@ -154,8 +155,8 @@ function card(p){
   });
   fs.appendChild(rs); a.appendChild(fs);
   var ul = el('label'), us = el('select'); ul.appendChild(el('span', 'lg', 'Urgency'));
-  [['', 'Not set'], [1, '1 · most urgent'], [2, '2'], [3, '3'], [4, '4'], [5, '5 · can wait']].forEach(function(x){ var o = el('option', '', x[1]); o.value = x[0]; us.appendChild(o); });
-  us.addEventListener('change', function(){ ans(p.id).u = us.value ? +us.value : null; keep(); });
+  [['', 'Not set']].concat(D.scales.urgency.map(function(x){ return [x[0], x[0] + ' · ' + x[1]]; })).forEach(function(x){ var o = el('option', '', x[1]); o.value = x[0]; us.appendChild(o); });
+  us.addEventListener('change', function(){ ans(p.id).u = us.value || null; keep(); });
   ul.appendChild(us); a.appendChild(ul);
   var cl = el('label', 'cmt'), ta = el('textarea'); ta.rows = 1; ta.placeholder = 'Optional. If none fits, say what would.';
   cl.appendChild(el('span', 'lg', 'Comment')); cl.appendChild(ta);

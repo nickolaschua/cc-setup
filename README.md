@@ -102,12 +102,13 @@ Every ticket is classified, so you can see where to start and how to attack it:
 
 | Field | Scale |
 |---|---|
-| **Urgency** | 1 (most urgent) to 5 (can wait) |
+| **Urgency** | Critical, Urgent, Normal, Low, Someday |
 | **Nature** | `math-error`, `wrong-assumption`, `misconception`, `unrealistic`, `logic-bug`, `data-issue`, `missing-feature`, `other`: the direction to tackle it from |
-| **Complexity** | 1 (a fundamental assumption that touches many layers) to 5 (a superficial fix) |
+| **Complexity** | Fundamental (a basic assumption that touches many layers), Deep, Moderate, Small, Superficial (a local fix) |
 
-On GitHub they're labels (`urgency:2`, `nature:wrong-assumption`, `complexity:1`), so you can
-filter by them and correct them in the UI.
+On GitHub they're labels (`urgency:urgent`, `nature:wrong-assumption`, `complexity:fundamental`),
+so you can filter by them and correct them in the UI. They're words, not numbers, so anyone
+reading an issue knows what "Low" means without learning a scale.
 
 Got a folder of problem notes instead of one feature? If you already know what you want
 done about each, the gate takes the folder:

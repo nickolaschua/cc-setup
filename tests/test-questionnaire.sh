@@ -29,7 +29,7 @@ import json, sys
 path, sha, edit = sys.argv[1:4]
 def opts(ui):
     o = []
-    for k, c in (("A", 5), ("B", 4), ("C", 2)):
+    for k, c in (("A", "Superficial"), ("B", "small"), ("C", 2)):   # C: an old card, written with a number
         x = {"key": k, "name": "Option " + k, "sentence": "It changes " + k + ".", "effect": "It affects " + k + ".", "complexity": c}
         if ui: x["html"] = "<div style='padding:8px'>mock " + k + "</div>"
         o.append(x)
@@ -58,12 +58,15 @@ H="$Q/questionnaire.html"
 grep -q '"P-01"' "$H" && grep -q 'data:image/png;base64,' "$H" && ! grep -q '__QUESTIONNAIRE_DATA__' "$H" \
   && pass "the page carries the cards and its pictures in one file" || bad "page content"
 ! grep -qE 'src="https?://|href="https?://' "$H" && pass "the page loads nothing from the network" || bad "page has external links"
+grep -q 'Critical' "$H" && grep -q 'Someday' "$H" && grep -q '"complexity": "Superficial"' "$H" && grep -q '"complexity": "Small"' "$H" && grep -q '"complexity": "Deep"' "$H" \
+  && pass "the page carries the Urgency words, and shows Complexity as a word (old number 2 = Deep)" || bad "page scales"
 KEY="$(echo "$out" | sed -n 's/^key: //p')"; [ -n "$KEY" ] && pass "build prints the key answers must carry" || bad "no key: $out"
 
 rm "$Q/data.json"; out="$(run build fixes)"; [ $? -eq 1 ] && echo "$out" | grep -q "fix:" && pass "no data.json is refused, naming the fix" || bad "missing data: $out"
 refused "fewer than 3 options is refused" "d['problems'][1]['options'].pop()" "3 or 4 options"
 refused "unknown Nature is refused and lists the values" "d['problems'][0]['nature']='typo'" "math-error"
-refused "Complexity outside 1-5 is refused" "d['problems'][0]['options'][0]['complexity']=0" "complexity"
+refused "Complexity 0 is refused, listing the five words" "d['problems'][0]['options'][0]['complexity']=0" "Fundamental, Deep, Moderate, Small, Superficial"
+refused "Complexity banana is refused, listing the five words" "d['problems'][0]['options'][0]['complexity']='banana'" "Fundamental, Deep, Moderate, Small, Superficial"
 refused "a recommendation that isn't an option is refused" "d['problems'][0]['recommended']='Z'" "recommended"
 refused "a UI problem needs a picture of today" "d['problems'][0]['today'].pop('pics')" "today"
 refused "a UI problem needs a mockup on every option" "d['problems'][0]['options'][1].pop('html')" "mockup"
@@ -79,24 +82,26 @@ ans() { # ans <file> <by> <P-01 choice> <P-01 urgency> <P-02 choice> [key]
 import json, sys
 f, by, c1, u1, c2, key = sys.argv[1:7]
 json.dump({"questionnaire": key, "by": by, "saved": "2026-12-18T10:00:00Z",
-  "answers": {"P-01": {"choice": c1, "urgency": int(u1), "comment": "from " + by}, "P-02": {"choice": c2, "urgency": None, "comment": ""}}}, open(f, "w"))
+  "answers": {"P-01": {"choice": c1, "urgency": json.loads(u1), "comment": "from " + by}, "P-02": {"choice": c2, "urgency": None, "comment": ""}}}, open(f, "w"))
 PY
 }
-ans ole.json Ole A 3 B; ans nick.json Nick A 2 C
+ans ole.json Ole A '"Low"' B; ans nick.json Nick A '"urgent"' C
 out="$(run answers fixes)"; rc=$?
 D="$Q/decisions.md"
 sec() { awk -v s="$1" '/^## /{on=index($0,"## " s)==1} on' "$D"; }
 [ $rc -eq 0 ] && [ -s "$D" ] && pass "answers writes decisions.md" || bad "answers: rc=$rc $out"
 sec Decided | grep -q "^### P-01" && sec Decided | grep -q "Choice: A" && ! sec Decided | grep -q "^### P-02" \
   && pass "an agreed problem is Decided" || bad "decided: $(cat "$D")"
-sec Decided | grep -q "Urgency: 2" && sec Decided | grep -q "Nature: misconception" && sec Decided | grep -q "Complexity: 5" \
-  && pass "Decided carries Urgency (most urgent given), Nature and the option's Complexity" || bad "classification: $(sec Decided)"
+sec Decided | grep -q "Urgency: Urgent (" && sec Decided | grep -q "Ole Low" && sec Decided | grep -q "Nature: misconception" && sec Decided | grep -q "Complexity: Superficial" \
+  && pass "Decided carries the most urgent Urgency given (Urgent before Low, not alphabetical), Nature and the option's Complexity, as words" || bad "classification: $(sec Decided)"
 sec Decided | grep -q "notes/cards.md" && sec Decided | grep -q "from Ole" && pass "Decided links the note and keeps the comments" || bad "note/comments"
 sec Disagreement | grep -q "^### P-02" && sec Disagreement | grep -q "Ole: B" && sec Disagreement | grep -q "Nick: C" \
   && pass "different picks are a Disagreement, with who chose what" || bad "disagreement: $(cat "$D")"
 
-echo "export const fee = 2" > "$R/src/totals.ts"; ans nick.json Nick A 2 B
+echo "export const fee = 2" > "$R/src/totals.ts"; ans nick.json Nick A 2 B; ans ole.json Ole A 4 B     # answers saved before the words
 run answers fixes >/dev/null
+sec Decided | grep -q "Urgency: Urgent (Nick Urgent, Ole Low)" && sec Decided | grep -q "Complexity: Small" \
+  && pass "old saved answers (urgency 2 and 4) are read and shown as Urgent and Low" || bad "old answers: $(sec Decided)"
 sec Decided | grep -q "^### P-02" && sec Decided | grep -q "changed since" && pass "code changed since the build is flagged on the decision" || bad "stale: $(sec Decided)"
 git -C "$R" checkout -q -- src/totals.ts
 
@@ -106,6 +111,8 @@ sec Later | grep -q "^### P-01" && sec "None of these" | grep -q "^### P-02" && 
 ans old.json Old A 1 A other-key; out="$(run answers fixes)"
 [ $? -eq 1 ] && echo "$out" | grep -q "old.json" && echo "$out" | grep -q "fix:" && pass "answers from another build are refused, naming the fix" || bad "key mismatch: $out"
 rm "$Q/answers/old.json"
+ans bad.json Bad A '"banana"' A; out="$(run answers fixes)"
+[ $? -eq 1 ] && echo "$out" | grep -q "Critical, Urgent, Normal, Low, Someday" && echo "$out" | grep -q "fix:" && pass "urgency banana in an answers file is refused, listing the five words" || bad "bad urgency: $out"
 ans bad.json Bad Q 1 A; out="$(run answers fixes)"
 [ $? -eq 1 ] && echo "$out" | grep -q "fix:" && pass "an unknown choice is refused" || bad "bad choice: $out"
 rm "$Q/answers"/*.json; out="$(run answers fixes)"

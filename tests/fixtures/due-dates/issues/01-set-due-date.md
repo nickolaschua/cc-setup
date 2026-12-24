@@ -11,11 +11,11 @@ via the API, and see it in the todo's JSON.
 
 **Risk:** high
 
-**Urgency:** 2
+**Urgency:** Urgent
 
 **Nature:** missing-feature
 
-**Complexity:** 3
+**Complexity:** Moderate
 
 **Status:** ready-for-agent
 

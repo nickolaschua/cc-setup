@@ -31,13 +31,13 @@ half: it checks the cards, builds the page, merges answers and marks notes.
      "files": ["src/cards.ts"], "related": ["P-04"],
      "today": {"text": "how it works now", "pics": [{"label": "Live app", "src": "img/p01-today.png"}]},
      "options": [{"key": "A", "name": "…", "sentence": "what changes",
-       "effect": "what it does to the rest of the app", "complexity": 4,
+       "effect": "what it does to the rest of the app", "complexity": "Small",
        "size": "S · about a day", "layer": "Web", "html": "<div style=…>mockup</div>"}],
      "recommended": "A", "why": "one line"}]}
    ```
    - **Options:** three that really differ (for example a local patch, a fix at the cause,
-     and a rethink), not one idea in three wordings. `complexity` is the kit's scale:
-     1 = fundamental, 5 = superficial. `nature` is one of the ticket template's values.
+     and a rethink), not one idea in three wordings. `complexity` is one of the ticket template's words,
+     Fundamental to Superficial. `nature` is one of its values too.
    - **`related`:** problems whose choices could cancel or conflict with this one.
    - **`ui: true`** when the person would see the change. Then today and every option
      need a picture.
@@ -67,7 +67,7 @@ half: it checks the cards, builds the page, merges answers and marks notes.
 3. **Run the readiness gate** (`readiness-gate` skill) on the Decided problems, starting
    at its step 2: the decisions are the grill. The spec's Solution is the chosen options.
    For each ticket:
-   - Urgency, Nature and Complexity come from `decisions.md`. If Urgency says
+   - Urgency, Nature and Complexity come from `decisions.md`, as words. If Urgency says
      "not given", ask the person.
    - Add `**Source:** <note path> (P-NN, option X)` under the classification.
    - One decision can need several tickets. Slice as the gate says.
