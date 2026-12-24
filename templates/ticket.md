@@ -19,11 +19,11 @@ tests) that can be demoed on its own and fits in one fresh context window.
 
 **Risk:** low            <!-- [full] low | high: high gets a cold read and, in team mode, two reviewers -->
 
-**Urgency:** 3          <!-- 1 (most urgent) to 5 (can wait) -->
+**Urgency:** Normal     <!-- Critical (drop other work; the output is wrong or misleading today) | Urgent (do it next) | Normal (the usual order) | Low (when convenient) | Someday (fine to leave until someone needs it) -->
 
 **Nature:** logic-bug   <!-- the direction to tackle it from: math-error | wrong-assumption | misconception | unrealistic | logic-bug | data-issue | missing-feature | other -->
 
-**Complexity:** 4       <!-- how deep it goes: 1 (a fundamental assumption, changes across many layers) to 5 (a superficial, local fix) -->
+**Complexity:** Small   <!-- how deep it goes: Fundamental (a basic assumption, changes across many layers) | Deep (several connected parts) | Moderate (contained, but more than one place) | Small (one area) | Superficial (a local fix, such as wording) -->
 
 **Status:** ready-for-agent
 

@@ -21,6 +21,18 @@
 #           AGENTIC_KIT_GH overrides the gh command (used by tests).
 # Exit codes: 0 ok, 1 refused/failed, 2 usage error.
 set -u
+SCALES='urgency|Critical|drop other work; the output is wrong or misleading today
+urgency|Urgent|do it next
+urgency|Normal|do it in the usual order
+urgency|Low|do it when convenient
+urgency|Someday|fine to leave until someone needs it
+complexity|Fundamental|a basic assumption, changes across many layers
+complexity|Deep|changes several connected parts
+complexity|Moderate|contained, but touches more than one place
+complexity|Small|one area
+complexity|Superficial|a local fix, such as wording'
+[ "${1:-}" = scales ] && { printf '%s\n' "$SCALES"; exit 0; }
+export KIT_SCALES="$SCALES"
 usage() { sed -n '3,10p' "$0" | sed 's/^# //' >&2; exit 2; }
 [ $# -ge 2 ] || usage
 CMD="$1"; SLUG="$2"; shift 2
@@ -115,9 +127,14 @@ def owner_of(i):
 def labels(i): return [l["name"] for l in i.get("labels", [])]
 def closed(i): return i.get("state", "").upper() == "CLOSED"
 
-# Classification travels as labels (urgency:N, nature:X, complexity:N), so it can be changed on GitHub.
-CLASSES = {"urgency": "1 = most urgent, 5 = can wait", "nature": "the direction to tackle it from",
-           "complexity": "1 = fundamental (many layers), 5 = superficial"}
+CLASSES = ("urgency", "nature", "complexity")
+SCALES = {}
+for _l in os.environ["KIT_SCALES"].splitlines():
+    _c, _w, _m = _l.split("|", 2); SCALES.setdefault(_c, []).append((_w, _m))
+def words(cname): return ", ".join(w for w, _ in SCALES[cname])
+def scale_word(cname, v):
+    v = str(v if v is not None else "").strip().split(" ")[0].lower()
+    return next((w for n, (w, _) in enumerate(SCALES[cname], 1) if v in (w.lower(), str(n))), None)
 BLOCK_LINE = re.compile(r"^\*\*Blocked by:\*\*.*$", re.M)
 def render(i):
     body = (i.get("body") or "").replace("\r", "")
@@ -128,6 +145,7 @@ def render(i):
     mode = "HITL" if "ready-for-human" in L else ("AFK" if "ready-for-agent" in L else "")
     risk = "high" if "risk:high" in L else ("low" if "risk:low" in L else "")
     cls = {k: next((l.split(":", 1)[1] for l in L if l.startswith(k + ":")), "") for k in CLASSES}
+    for k in SCALES: cls[k] = scale_word(k, cls[k]) or cls[k]
     status = "done" if closed(i) else ("blocked" if "blocked" in L else ("in-progress" if o else "ready-for-agent"))
     return (f"# #{i['number']}: {i['title']}\n\n**Issue:** {i['url']}\n\n**Blocked by:** {blocked}\n\n"
             f"**Owner:** {o or 'unclaimed'}\n\n**Mode:** {mode}\n\n**Risk:** {risk}\n\n"
@@ -164,6 +182,11 @@ if cmd == "push":
     for lab in ("ready-for-agent", "ready-for-human", "risk:high", "risk:low", "in-progress", "blocked"):
         gh("label", "create", lab, "--force", check=False)
     for f in todo:
+        for c in SCALES:
+            v = field(read(f), c)
+            if v and not scale_word(c, v):
+                die(f"{f}: {c.capitalize()} '{v.split(' ')[0]}' isn't on the scale. fix: use one of: {words(c)}")
+    for f in todo:
         k = f.split("-")[0].lstrip("0") or "0"
         if k in mapping: continue
         t = read(f)
@@ -179,9 +202,12 @@ if cmd == "push":
         args += ["--label", "ready-for-human" if field(t, "Mode").upper().startswith("HITL") else "ready-for-agent"]
         risk = field(t, "Risk").lower().split(" ")[0] if field(t, "Risk") else ""
         if risk in ("high", "low"): args += ["--label", f"risk:{risk}"]
-        for cname, desc in CLASSES.items():
+        for cname in CLASSES:
             v = field(t, cname).lower().split(" ")[0] if field(t, cname) else ""
             if not v: continue
+            desc = "the direction to tackle it from"
+            if cname in SCALES:
+                v = scale_word(cname, v); desc = dict(SCALES[cname])[v]; v = v.lower()
             gh("label", "create", f"{cname}:{v}", "--force", "--description", desc, check=False)
             args += ["--label", f"{cname}:{v}"]
         with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as tmp:

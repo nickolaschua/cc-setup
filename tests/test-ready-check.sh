@@ -109,12 +109,30 @@ setup; coldread 01 fail
 expect 1 "failed cold read blocks the gate" "verdict is 'fail'"
 teardown
 
-# Classification (D21): every level, every ticket; relabelling keeps the cold read.
-setup; T2="$R/.scratch/due-dates/issues/02-overdue-first.md"; ed '/^\*\*Urgency:\*\*/d' "$T2"
-expect 1 "lite: missing Urgency fails, with the scale" "Urgency must be 1-5.*" --level lite
+# Classification (D21, D23): every level, every ticket; relabelling keeps the cold read.
+T2rel=".scratch/due-dates/issues/02-overdue-first.md"
+UW="Urgency must be one of: Critical, Urgent, Normal, Low, Someday"
+CW="Complexity must be one of: Fundamental, Deep, Moderate, Small, Superficial"
+setup; ed '/^\*\*Urgency:\*\*/d' "$R/$T2rel"
+expect 1 "lite: missing Urgency fails, listing the five words" "$UW" --level lite
 teardown
-setup; T2="$R/.scratch/due-dates/issues/02-overdue-first.md"; ed 's/^\*\*Complexity:\*\* 4/**Complexity:** 0/' "$T2"
-expect 1 "Complexity 0 fails" "Complexity must be 1-5"
+setup; ed 's/^\*\*Urgency:\*\* Normal/**Urgency:** Low/; s/^\*\*Complexity:\*\* Small/**Complexity:** Superficial/' "$R/$T2rel"
+expect 0 "Urgency: Low and Complexity: Superficial pass" "^READY"
+teardown
+setup; ed 's/^\*\*Urgency:\*\* Normal/**Urgency:** 4/; s/^\*\*Complexity:\*\* Small/**Complexity:** 5/' "$R/$T2rel"
+expect 0 "an old ticket with Urgency: 4 and Complexity: 5 still passes" "^READY"
+teardown
+setup; ed 's/^\*\*Urgency:\*\* Normal/**Urgency:** sOmEdAy   <!-- note -->/; s/^\*\*Complexity:\*\* Small/**Complexity:** DEEP/' "$R/$T2rel"
+expect 0 "the words are accepted in any letter case" "^READY"
+teardown
+setup; ed 's/^\*\*Urgency:\*\* Normal/**Urgency:** banana/' "$R/$T2rel"
+expect 1 "Urgency: banana fails, listing the five words" "$UW"
+teardown
+setup; ed 's/^\*\*Urgency:\*\* Normal/**Urgency:** 6/' "$R/$T2rel"
+expect 1 "Urgency: 6 fails (only the old numbers 1 to 5 are kept)" "$UW"
+teardown
+setup; ed 's/^\*\*Complexity:\*\* Small/**Complexity:** 0/' "$R/$T2rel"
+expect 1 "Complexity: 0 fails, listing the five words" "$CW"
 teardown
 setup; T2="$R/.scratch/due-dates/issues/02-overdue-first.md"; ed 's/^\*\*Nature:\*\* missing-feature/**Nature:** vibes/' "$T2"
 expect 1 "unknown Nature fails and lists the values" "Nature must be one of: math-error, wrong-assumption"
@@ -122,7 +140,7 @@ teardown
 setup; T2="$R/.scratch/due-dates/issues/02-overdue-first.md"; ed 's/^\*\*Nature:\*\* missing-feature/**Nature:** Wrong-Assumption/' "$T2"
 expect 0 "Nature is case-insensitive" "^READY"
 teardown
-setup; ed 's/^\*\*Urgency:\*\* 2/**Urgency:** 1/; s/^\*\*Complexity:\*\* 3/**Complexity:** 1/' "$R/.scratch/due-dates/issues/01-set-due-date.md"
+setup; ed 's/^\*\*Urgency:\*\* Urgent/**Urgency:** Critical/; s/^\*\*Complexity:\*\* Moderate/**Complexity:** 1/' "$R/.scratch/due-dates/issues/01-set-due-date.md"
 expect 0 "relabelling Urgency and Complexity keeps the cold read valid" "^READY"
 teardown
 

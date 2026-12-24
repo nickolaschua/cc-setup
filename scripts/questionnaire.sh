@@ -22,6 +22,9 @@ case "$CMD" in build|answers) ;; mark) [ $# -eq 2 ] || usage ;; *) usage ;; esac
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "questionnaire: not in a git repo. fix: cd into the repo, then re-run" >&2; exit 2; }
 cd "$ROOT"
 KIT="${AGENTIC_KIT_HOME:-$HOME/.claude/agentic-kit}"
+SCALES="$(bash "$(dirname "$0")/ticket.sh" scales 2>/dev/null)"
+[ -n "$SCALES" ] || { echo "questionnaire: can't read the Urgency and Complexity scales from ticket.sh. fix: re-run the kit's install.sh --apply" >&2; exit 2; }
+export KIT_SCALES="$SCALES"
 py() { if python3 -c '' >/dev/null 2>&1; then python3 "$@"; else python "$@"; fi; }
 
 py - "$CMD" "$SLUG" "$KIT/templates/questionnaire.html" "$@" <<'PY'
@@ -31,6 +34,13 @@ for _s in (sys.stdout, sys.stderr): _s.reconfigure(encoding="utf-8", newline="\n
 Q = ".scratch/" + slug + "/questionnaire"
 NATURES = ["math-error", "wrong-assumption", "misconception", "unrealistic", "logic-bug", "data-issue", "missing-feature", "other"]
 OTHER = {"none": "None of these", "not-a-problem": "Not a problem", "later": "Later"}
+SCALES = {}
+for _l in os.environ["KIT_SCALES"].splitlines():
+    _c, _w, _m = _l.split("|", 2); SCALES.setdefault(_c, []).append((_w, _m))
+def words(cname): return ", ".join(w for w, _ in SCALES[cname])
+def scale_word(cname, v):
+    v = str(v if v is not None else "").strip().split(" ")[0].lower()
+    return next((w for n, (w, _) in enumerate(SCALES[cname], 1) if v in (w.lower(), str(n))), None)
 MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml"}
 
 def die(msg, code=1):
@@ -102,8 +112,8 @@ def check(d, building=False):
             keys.append(k)
             for f in ("name", "sentence", "effect"):
                 if not text(o.get(f)): errs.append(f"{pid} option {k}: no '{f}'. fix: add it ('sentence' = what changes, 'effect' = what it does to the app)")
-            if o.get("complexity") not in (1, 2, 3, 4, 5):
-                errs.append(f"{pid} option {k}: complexity must be 1-5. fix: 1 = fundamental (many layers), 5 = superficial")
+            if not scale_word("complexity", o.get("complexity")):
+                errs.append(f"{pid} option {k}: complexity must be one of: {words('complexity')}. fix: pick how deep the option goes, Fundamental = deepest")
             check_visual(o, f"{pid} option {k}", errs, f"{pid} option {k}: a UI problem needs a mockup on every option. fix: add 'html' (a mockup) or 'pics'" if ui else "")
         if p.get("recommended") not in keys:
             errs.append(f"{pid}: recommended '{p.get('recommended')}' isn't one of its options. fix: set it to {' or '.join(keys) or 'an option key'}")
@@ -130,7 +140,9 @@ def build():
             p["data"] = "data:" + MIME[os.path.splitext(p["src"])[1].lower()] + ";base64," + base64.b64encode(raw).decode()
     for p in d["problems"]:
         embed(p["today"])
-        for o in p["options"]: embed(o)
+        for o in p["options"]:
+            embed(o); o["complexity"] = scale_word("complexity", o["complexity"])
+    d["scales"] = {c: [list(x) for x in v] for c, v in SCALES.items()}
     d["key"] = key_of(d); d["slug"] = slug; d["natures"] = NATURES
     d["built"] = datetime.datetime.now().strftime("%d %b %Y, %H:%M")
     page = open(tpl_path, encoding="utf-8").read().replace("__QUESTIONNAIRE_DATA__", json.dumps(d).replace("</", "<\\/"))
@@ -167,7 +179,8 @@ def answers():
             if pid not in probs: die(f"{name} answers {pid}, which isn't in data.json. fix: use the answers saved from the current page")
             ok = [o["key"] for o in probs[pid]["options"]] + list(OTHER) + ["", None]
             if x.get("choice") not in ok: die(f"{name}: {pid} has choice '{x.get('choice')}'. fix: it must be one of {', '.join(k for k in ok if k)}")
-            if x.get("urgency") not in (None, 1, 2, 3, 4, 5): die(f"{name}: {pid} has urgency '{x.get('urgency')}'. fix: 1-5, 1 = most urgent")
+            if x.get("urgency") not in (None, "") and not scale_word("urgency", x["urgency"]):
+                die(f"{name}: {pid} has urgency '{x.get('urgency')}'. fix: it must be one of: {words('urgency')}")
         if by not in people or str(a.get("saved", "")) >= str(people[by]["saved"]):
             people[by] = {"saved": str(a.get("saved", "")), "answers": a.get("answers") or {}}
 
@@ -188,9 +201,10 @@ def answers():
             c = next(iter(firm.values())); o = opt[c]
             L += [f"- Choice: {label(c)} ({', '.join(firm)}). Recommended was {p['recommended']}.",
                   f"- What changes: {o['sentence']}", f"- Effect on the app: {o['effect']}"]
-            urg = {by: x["urgency"] for by, x in given.items() if x.get("urgency")}
-            u = f"{min(urg.values())} ({', '.join(f'{b} {n}' for b, n in urg.items())})" if urg else "not given: ask the person"
-            L.append(f"- Urgency: {u} | Nature: {p['nature']} | Complexity: {o['complexity']}")
+            urg = {by: scale_word("urgency", x["urgency"]) for by, x in given.items() if x.get("urgency")}
+            order = [w for w, _ in SCALES["urgency"]]
+            u = f"{min(urg.values(), key=order.index)} ({', '.join(f'{b} {w}' for b, w in urg.items())})" if urg else "not given: ask the person"
+            L.append(f"- Urgency: {u} | Nature: {p['nature']} | Complexity: {scale_word('complexity', o['complexity'])}")
         else:
             L += [f"- {by}: {label(c)}" for by, c in picks.items()]
         L.append(f"- Note: {p['note']}" + (f" | Where: {p['where']}" if text(p.get("where")) else ""))

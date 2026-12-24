@@ -15,6 +15,8 @@ Full guide: ~/.claude/agentic-kit/HOW_WE_WORK.md. Project CLAUDE.md overrides th
 - Stop and ask before any of these: schema or migration changes, data deletion, public API
   or contract changes, auth or security code, new dependencies, no-touch zones, push or deploy.
 - Never weaken, skip or delete a test to get green.
+- Add no code comments or docstrings. Delete wrong ones; put explanations in the docs, the
+  ticket or the commit message.
 - Done means verified: the exact command plus its output. Never "should work".
 
 ## Agents and spend

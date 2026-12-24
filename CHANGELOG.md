@@ -2,6 +2,9 @@
 
 ## 2.1.0 (unreleased)
 
+- **Urgency and Complexity are words** (D23): Critical, Urgent, Normal, Low, Someday and
+  Fundamental, Deep, Moderate, Small, Superficial. GitHub labels are `urgency:low`,
+  `complexity:small`. The old numbers 1 to 5 are still read, and shown as the word.
 - **`/questionnaire <folder>`** (D22): problem notes become a one-file HTML questionnaire.
   - Each card has the problem, how the app does it today, and three options with mockups.
   - The team picks an option and an Urgency per problem and saves an answers file.

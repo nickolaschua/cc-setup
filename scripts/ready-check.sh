@@ -175,6 +175,10 @@ fi
 
 # ---- tickets ----
 TICKETS=""; N=0; HIGH=""
+SCALES="$(bash "$(dirname "$0")/ticket.sh" scales 2>/dev/null)"
+[ -n "$SCALES" ] || { echo "ready-check: can't read the Urgency and Complexity scales from ticket.sh. fix: re-run the kit's install.sh --apply" >&2; exit 2; }
+words() { printf '%s\n' "$SCALES" | awk -F'|' -v c="$1" '$1==c{printf "%s%s", s, $2; s=", "}'; }
+on_scale() { printf '%s\n' "$SCALES" | awk -F'|' -v c="$1" -v v="$(printf '%s' "$2" | cut -d' ' -f1 | tr 'A-Z' 'a-z')" '$1==c{n++; if (v==tolower($2) || v==n"") ok=1} END{exit !ok}'; }
 NATURES="math-error|wrong-assumption|misconception|unrealistic|logic-bug|data-issue|missing-feature|other"   # templates/ticket.md lists them too
 if [ ! -d "$ISSUES" ] || [ -z "$(ls "$ISSUES"/[0-9]*.md 2>/dev/null)" ]; then
   fail "no tickets in .scratch/$SLUG/issues/" "split the spec into NN-<name>.md tracer-bullet tickets (templates/ticket.md)"
@@ -184,8 +188,8 @@ else
     [ -n "$(field "$t" 'Blocked by')" ] || fail "$b: no '**Blocked by:**'" "list blocking tickets, or 'None (can start immediately)'"
     grep -qE '^\*\*Owner:\*\*' "$t" || fail "$b: no '**Owner:**' line" "add '**Owner:** unclaimed'"
     grep -qE '^[[:space:]]*- \[[ xX]\]' "$t" || fail "$b: no acceptance criteria" "add '- [ ] ...' checkboxes"
-    case "$(field "$t" Urgency | cut -d' ' -f1)" in [1-5]) ;; *) fail "$b: Urgency must be 1-5" "set '**Urgency:** N', 1 = most urgent, 5 = can wait (github: label urgency:N)" ;; esac
-    case "$(field "$t" Complexity | cut -d' ' -f1)" in [1-5]) ;; *) fail "$b: Complexity must be 1-5" "set '**Complexity:** N', 1 = fundamental (many layers), 5 = superficial (github: label complexity:N)" ;; esac
+    on_scale urgency "$(field "$t" Urgency)" || fail "$b: Urgency must be one of: $(words urgency)" "set '**Urgency:** <one of them>', Critical = most urgent (github: label urgency:<word>)"
+    on_scale complexity "$(field "$t" Complexity)" || fail "$b: Complexity must be one of: $(words complexity)" "set '**Complexity:** <one of them>', Fundamental = deepest (github: label complexity:<word>)"
     case "|$NATURES|" in *"|$(field "$t" Nature | cut -d' ' -f1 | tr 'A-Z' 'a-z')|"*) ;; *) fail "$b: Nature must be one of: ${NATURES//|/, }" "set '**Nature:** <one of them>', the direction to tackle it from (github: label nature:<value>)" ;; esac
     if [ "$LEVEL" = full ]; then
       case "$(field "$t" Mode | cut -d' ' -f1 | tr 'a-z' 'A-Z')" in AFK|HITL) ;; *) fail "$b: Mode must be AFK or HITL" "set '**Mode:** AFK' or HITL (github: label ready-for-agent or ready-for-human)" ;; esac
